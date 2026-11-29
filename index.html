@@ -191,6 +191,26 @@ body.dragging .drop-over{display:flex}
 .auth-box h1 svg{width:24px;height:24px;color:var(--accent)}
 .auth-box p{margin:0;color:var(--muted);font-size:13px}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
+.auth-note{font-size:12px;color:var(--muted);text-align:center}
+.adm-ov{position:fixed;inset:0;z-index:80;background:rgba(10,18,16,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.adm{width:100%;max-width:820px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.25);display:flex;flex-direction:column}
+.adm>header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.adm>header h2{margin:0;font-size:16px;flex:1}
+.adm section{padding:14px 18px;border-bottom:1px solid var(--line2)}
+.adm section:last-child{border-bottom:0}
+.adm h3{margin:0 0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.adm .row3{display:grid;grid-template-columns:1.2fr 1.4fr 1fr auto;gap:8px;align-items:end}
+.adm .row3 input,.adm .row3 select,.adm .ulist select{height:34px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit;padding:0 8px;font:inherit;min-width:0;width:100%}
+.adm label.l{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.adm .ulist{display:flex;flex-direction:column}
+.adm .urow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) 220px 150px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line2);font-size:13px}
+.adm .urow:first-child{border-top:0}
+.adm .urow .em{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm .urow.bloq{opacity:.6}
+.adm .tag{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--sunk);color:var(--muted);margin-left:6px}
+.adm .msg{font-size:12.5px;margin-top:8px}
+.adm .msg.ok{color:var(--ok)} .adm .msg.bad{color:var(--bad)}
+@media (max-width:700px){.adm .row3,.adm .urow{grid-template-columns:minmax(0,1fr)}}
 .tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:8px;cursor:pointer;font-weight:600;color:var(--muted)}
 .tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
 .auth-box form{display:flex;flex-direction:column;gap:12px}
@@ -361,7 +381,7 @@ body.perfil-sec #up{display:none}
       <button class="btn" id="vpdf" type="button" hidden title="Abrir o PDF enviado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>Ver PDF original</button>
       <button class="btn primary" id="dl" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg><span>Baixar pauta (.docx)</span></button>
       <span class="who-chip" id="who"></span>
-      <button class="btn sm ghost" id="logout" type="button">Sair</button>
+      <button class="btn sm ghost" id="admBtn" type="button" hidden title="Cadastrar, alterar e bloquear usuários">Usuários</button><button class="btn sm ghost" id="logout" type="button">Sair</button>
     </div>
     <div class="pnav" id="pnav" hidden></div>
     <div class="sess" id="sess" hidden>
@@ -1105,6 +1125,9 @@ function sitLabel(s){ return (SIT.find(function(x){return x[0]===s;})||SIT[0])[1
 
 var S={me:null,pautas:[],cur:null,procs:{},dest:{},obs:{},sel:null,q:'',scope:'pauta',filter:'todos',others:{},unsub:[],dirty:{}};
 var auth, db;
+/* administrador: único que cadastra usuários. Deve ser o mesmo e-mail definido em firestore.rules (função adminEmail). */
+var ADMIN_EMAIL='essgilva@trf5.jus.br';
+function ehAdmin(u){ return !!(u&&u.email&&u.email.toLowerCase()===ADMIN_EMAIL); }
 
 /* ───────── utilidades ───────── */
 function h(tag,attrs){
@@ -1142,7 +1165,7 @@ function errMsg(e){
   var c=e&&e.code||'';
   var M={'permission-denied':'Seu gabinete não tem permissão para esta alteração.','unavailable':'Sem conexão com o servidor. Verifique a internet.',
     'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.',
-    'auth/email-already-in-use':'Já existe uma conta com este e-mail. Use “Entrar”.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.',
+    'auth/email-already-in-use':'Já existe uma conta com este e-mail.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.',
     'auth/invalid-email':'E-mail inválido.','auth/too-many-requests':'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
     'auth/network-request-failed':'Sem conexão. Verifique a internet.','auth/missing-email':'Informe o e-mail.'};
   return M[c]||(e&&e.message)||'Erro inesperado.';
@@ -1321,45 +1344,36 @@ function gabRadios(name){
   }).concat([h('label',null,h('input',{type:'radio',name:name,value:'secretaria'}),h('span',null,h('b',{text:'Secretaria · '}),'consulta, marcações e downloads'))]));
 }
 function inp(label,attrs){ var id='a_'+attrs.name; return h('div',{class:'f'},h('label',{for:id,text:label}),h('input',Object.assign({id:id},attrs))); }
-function loginView(tab){
-  tab=tab||'entrar';
+function loginView(){
   var err=h('div',{class:'err',role:'alert'});
   var box=h('div',{class:'auth-box'},brandH1('Gestor de Pautas'),h('p',{text:'8ª Turma do TRF5 · Gabinetes 25, 26 e 27'}));
-  var tabs=h('div',{class:'tabs',role:'tablist'},
-    h('button',{type:'button',class:tab==='entrar'?'on':'',role:'tab','aria-selected':String(tab==='entrar'),onclick:function(){showAuth(loginView('entrar'));},text:'Entrar'}),
-    h('button',{type:'button',class:tab==='criar'?'on':'',role:'tab','aria-selected':String(tab==='criar'),onclick:function(){showAuth(loginView('criar'));},text:'Criar conta'}));
-  box.append(tabs);
-  if(tab==='entrar'){
-    var f=h('form',{novalidate:true},inp('E-mail',{name:'email',type:'email',autocomplete:'username',required:true}),inp('Senha',{name:'senha',type:'password',autocomplete:'current-password',required:true}),err,
-      h('button',{class:'btn primary',type:'submit',text:'Entrar'}),
-      h('button',{class:'link',type:'button',text:'Esqueci minha senha',onclick:async function(){
-        var em=f.email.value.trim(); if(!em){ err.textContent='Digite seu e-mail acima e clique de novo em “Esqueci minha senha”.'; return; }
-        try{ await auth.sendPasswordResetEmail(em); err.textContent=''; toast('Enviamos um link para redefinir a senha em '+em+'.'); }catch(e){ err.textContent=errMsg(e); }
-      }}));
-    f.addEventListener('submit',async function(e){ e.preventDefault(); err.textContent=''; var b=f.querySelector('.primary'); b.disabled=true;
-      try{ await auth.signInWithEmailAndPassword(f.email.value.trim(),f.senha.value); }catch(x){ err.textContent=errMsg(x); b.disabled=false; } });
-    box.append(f);
-  }else{
-    var g=gabRadios('gab');
-    var f2=h('form',{novalidate:true},inp('Nome',{name:'nome',autocomplete:'name',required:true,placeholder:'Como aparecerá nos destaques'}),
-      h('div',{class:'f'},h('span',{class:'lbl',style:'font-size:12px;font-weight:600;color:var(--muted)',text:'Gabinete'}),g,h('span',{class:'hint',style:'font-size:11.5px;color:var(--muted)',text:'Não é possível trocar o gabinete depois. Confira antes de criar a conta.'})),
-      inp('E-mail',{name:'email',type:'email',autocomplete:'username',required:true}),
-      inp('Senha',{name:'senha',type:'password',autocomplete:'new-password',required:true,minlength:'6'}),
-      inp('Confirmar senha',{name:'senha2',type:'password',autocomplete:'new-password',required:true}),err,
-      h('button',{class:'btn primary',type:'submit',text:'Criar conta'}));
-    f2.addEventListener('submit',async function(e){ e.preventDefault(); err.textContent='';
-      var nome=f2.nome.value.trim(), gab=(f2.querySelector('input[name=gab]:checked')||{}).value;
-      if(nome.length<2){ err.textContent='Informe seu nome.'; return; }
-      if(!gab){ err.textContent='Escolha o seu gabinete.'; return; }
-      if(f2.senha.value.length<6){ err.textContent='A senha precisa ter pelo menos 6 caracteres.'; return; }
-      if(f2.senha.value!==f2.senha2.value){ err.textContent='As senhas não conferem.'; return; }
-      var b=f2.querySelector('.primary'); b.disabled=true;
-      S.pendingProfile={nome:nome,gab:gab};
-      try{ await auth.createUserWithEmailAndPassword(f2.email.value.trim(),f2.senha.value); }
-      catch(x){ S.pendingProfile=null; err.textContent=errMsg(x); b.disabled=false; }
-    });
-    box.append(f2);
+  var f=h('form',{novalidate:true},inp('E-mail',{name:'email',type:'email',autocomplete:'username',required:true}),inp('Senha',{name:'senha',type:'password',autocomplete:'current-password',required:true}),err,
+    h('button',{class:'btn primary',type:'submit',text:'Entrar'}),
+    h('button',{class:'link',type:'button',text:'Esqueci minha senha / primeiro acesso',onclick:async function(){
+      var em=f.email.value.trim(); if(!em){ err.textContent='Digite seu e-mail acima e clique de novo neste link.'; return; }
+      try{ await auth.sendPasswordResetEmail(em); err.textContent=''; toast('Se o e-mail estiver cadastrado, chegará um link para criar uma nova senha em '+em+'.'); }catch(e){ err.textContent=errMsg(e); }
+    }}));
+  f.addEventListener('submit',async function(e){ e.preventDefault(); err.textContent=''; var b=f.querySelector('.primary'); b.disabled=true;
+    try{ await auth.signInWithEmailAndPassword(f.email.value.trim(),f.senha.value); }catch(x){ err.textContent=errMsg(x); b.disabled=false; } });
+  box.append(f,h('div',{class:'auth-note',text:'O cadastro é feito pelo administrador do sistema. Quem foi cadastrado recebe um e-mail para criar a senha.'}));
+  return box;
+}
+/* conta sem perfil liberado: confirmar e-mail e pedir acesso ao administrador */
+async function semAcessoView(user){
+  var err=h('div',{class:'err',role:'alert'}), box=h('div',{class:'auth-box'},brandH1('Acesso não liberado'));
+  var sair=h('button',{class:'link',type:'button',text:'Sair',onclick:function(){auth.signOut();}});
+  if(!user.emailVerified){
+    box.append(h('p',{text:'Sua conta ('+(user.email||'')+') ainda não foi liberada. Para pedir acesso ao administrador, confirme antes o seu e-mail.'}),err,
+      h('button',{class:'btn primary',type:'button',text:'Enviar link de confirmação',onclick:async function(){ try{ await user.sendEmailVerification(); toast('Link enviado para '+user.email+'. Abra o e-mail, clique no link e volte aqui.'); }catch(x){ err.textContent=errMsg(x); } }}),
+      h('button',{class:'btn',type:'button',text:'Já confirmei',onclick:async function(){ try{ await user.reload(); await user.getIdToken(true); onUser(auth.currentUser); }catch(x){ err.textContent=errMsg(x); } }}),sair);
+    return box;
   }
+  var ped=null; try{ var ps=await db.doc('pedidos/'+user.uid).get(); if(ps.exists) ped=ps.data(); }catch(x){}
+  if(ped){ box.append(h('p',{text:'Pedido de acesso enviado em '+fmtData(ped.em)+'. Aguarde a liberação pelo administrador e entre de novo.'}),sair); return box; }
+  var f=h('form',null,inp('Nome',{name:'nome',required:true,value:user.displayName||'',placeholder:'Como aparecerá nos destaques'}),err,h('button',{class:'btn primary',type:'submit',text:'Pedir acesso ao administrador'}));
+  f.addEventListener('submit',async function(e){ e.preventDefault(); var nome=f.nome.value.trim(); if(nome.length<2){ err.textContent='Informe seu nome.'; return; }
+    try{ await db.doc('pedidos/'+user.uid).set({nome:nome,email:(user.email||'').toLowerCase(),em:now()}); onUser(user); }catch(x){ err.textContent=errMsg(x); } });
+  box.append(h('p',{text:'Sua conta ('+user.email+') ainda não tem acesso. Envie um pedido: o administrador escolhe o seu gabinete e libera.'}),f,sair);
   return box;
 }
 function profileView(user){
@@ -1368,7 +1382,7 @@ function profileView(user){
   f.addEventListener('submit',async function(e){ e.preventDefault(); var gab=(f.querySelector('input[name=gab]:checked')||{}).value;
     if(f.nome.value.trim().length<2||!gab){ err.textContent='Informe nome e gabinete.'; return; }
     try{ await createProfile(user,f.nome.value.trim(),gab); start(user); }catch(x){ err.textContent=errMsg(x); } });
-  return h('div',{class:'auth-box'},brandH1('Complete o cadastro'),h('p',{text:'Falta informar seu nome e gabinete.'}),f,h('button',{class:'link',type:'button',text:'Sair',onclick:function(){auth.signOut();}}));
+  return h('div',{class:'auth-box'},brandH1('Cadastro do administrador'),h('p',{text:'Informe seu nome e o seu perfil de uso. Depois você cadastra os demais usuários em “Usuários”.'}),f,h('button',{class:'link',type:'button',text:'Sair',onclick:function(){auth.signOut();}}));
 }
 async function createProfile(user,nome,gab){
   await db.doc('usuarios/'+user.uid).set({nome:nome,email:user.email||'',gabinete:gab,criadoEm:now()});
@@ -1380,9 +1394,10 @@ async function onUser(user){
   try{
     var snap=await db.doc('usuarios/'+user.uid).get();
     if(!snap.exists){
-      if(S.pendingProfile){ var pp=S.pendingProfile; S.pendingProfile=null; await createProfile(user,pp.nome,pp.gab); }
-      else { showAuth(profileView(user)); return; }
+      if(ehAdmin(user)&&user.emailVerified){ showAuth(profileView(user)); return; }
+      showAuth(await semAcessoView(user)); return;
     }
+    if(snap.data().bloqueado){ showAuth(h('div',{class:'auth-box'},brandH1('Acesso bloqueado'),h('p',{text:'Seu acesso foi bloqueado pelo administrador do sistema. Procure-o se for um engano.'}),h('button',{class:'btn',type:'button',text:'Sair',onclick:function(){auth.signOut();}}))); return; }
     start(user);
   }catch(e){ showAuth(h('div',{class:'auth-box'},brandH1('Acesso não liberado'),h('p',{text:errMsg(e)}),h('button',{class:'btn',type:'button',text:'Sair',onclick:function(){auth.signOut();}}))); }
 }
@@ -1393,9 +1408,83 @@ async function start(user){
   $('#authView').hidden=true; $('#appView').hidden=false;
   var who=$('#who'); who.innerHTML=''; who.append(h('span',{class:'sig',text:S.me.gab==='secretaria'?'SEC':(g?g.sigla:'?')}),h('span',{text:S.me.nome+' · '+(S.me.gab==='secretaria'?'Secretaria':'Gab '+(g?g.num:'?'))}));
   document.body.classList.toggle('perfil-sec',S.me.gab==='secretaria');
+  $('#admBtn').hidden=!ehAdmin(user);
   listenPautas();
 }
-$('#logout').addEventListener('click',async function(){ Hist.commitAll(); await Save.flush(); auth.signOut(); });
+$('#logout').addEventListener('click',async function(){ Hist.commitAll(); await Save.flush(); fecharAdm(); auth.signOut(); });
+
+/* ═════════ USUÁRIOS (só o administrador) ═════════ */
+var PERFIS=[['gab25','Gab 25 · Des. Ivan Lira'],['gab26','Gab 26 · Des. Magnus Delgado'],['gab27','Gab 27 · Desa. Isabelle Marne'],['secretaria','Secretaria']];
+function perfilSel(v){ var s=h('select',null,PERFIS.map(function(p){ return h('option',{value:p[0],text:p[1]}); })); if(v) s.value=v; return s; }
+var Adm={un:[]};
+function fecharAdm(){ Adm.un.forEach(function(u){ try{u();}catch(e){} }); Adm.un=[]; var o=$('#admOv'); if(o) o.remove(); }
+function senhaAleatoria(){ var a=new Uint32Array(4); crypto.getRandomValues(a); return Array.from(a).map(function(x){ return x.toString(36); }).join('')+'A9!'; }
+async function cadastrarUsuario(nome,email,perfil){
+  var app2=(firebase.apps||[]).find(function(a){ return a.name==='cadastro'; })||firebase.initializeApp(FIREBASE_CONFIG,'cadastro');
+  var a2=app2.auth(); a2.languageCode='pt-BR';
+  var cred=await a2.createUserWithEmailAndPassword(email,senhaAleatoria());
+  try{
+    await db.doc('usuarios/'+cred.user.uid).set({nome:nome,email:email,gabinete:perfil,criadoEm:now(),criadoPor:S.me.uid});
+    try{ await cred.user.updateProfile({displayName:nome}); }catch(e){}
+    await a2.sendPasswordResetEmail(email);
+  } finally { try{ await a2.signOut(); }catch(e){} }
+}
+function abrirAdm(){
+  fecharAdm(); var user=auth.currentUser; if(!ehAdmin(user)) return;
+  var body=h('div');
+  var ov=h('div',{class:'adm-ov',id:'admOv',onclick:function(e){ if(e.target===ov) fecharAdm(); }},
+    h('div',{class:'adm',role:'dialog','aria-label':'Usuários'},h('header',null,h('h2',{text:'Usuários do sistema'}),h('button',{class:'btn sm',type:'button',text:'Fechar',onclick:fecharAdm})),body));
+  document.body.append(ov);
+  if(!user.emailVerified){
+    var m=h('div',{class:'msg'});
+    body.append(h('section',null,h('p',{style:'margin:0 0 10px',text:'Para administrar os usuários, confirme antes o seu e-mail ('+user.email+').'}),
+      h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},h('button',{class:'btn sm primary',type:'button',text:'Enviar link de confirmação',onclick:async function(){ try{ await user.sendEmailVerification(); m.className='msg ok'; m.textContent='Link enviado. Clique nele no e-mail e depois em “Já confirmei”.'; }catch(x){ m.className='msg bad'; m.textContent=errMsg(x); } }}),
+        h('button',{class:'btn sm',type:'button',text:'Já confirmei',onclick:async function(){ try{ await user.reload(); await user.getIdToken(true); abrirAdm(); }catch(x){ m.className='msg bad'; m.textContent=errMsg(x); } }})),m));
+    return;
+  }
+  // novo usuário
+  var nome=h('input',{type:'text',placeholder:'Nome',autocomplete:'off'}), em=h('input',{type:'email',placeholder:'e-mail',autocomplete:'off'}), pf=perfilSel('gab25');
+  var msg=h('div',{class:'msg'}), add=h('button',{class:'btn primary',type:'button',text:'Cadastrar'});
+  add.addEventListener('click',async function(){
+    var n=nome.value.trim(), e=em.value.trim().toLowerCase(); msg.className='msg';
+    if(n.length<2){ msg.className='msg bad'; msg.textContent='Informe o nome.'; return; }
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){ msg.className='msg bad'; msg.textContent='E-mail inválido.'; return; }
+    add.disabled=true; msg.textContent='Cadastrando…';
+    try{ await cadastrarUsuario(n,e,pf.value); msg.className='msg ok'; msg.textContent=n+' cadastrado(a). Foi enviado um e-mail para '+e+' criar a senha.'; nome.value=''; em.value=''; }
+    catch(x){ msg.className='msg bad'; msg.textContent=x&&x.code==='auth/email-already-in-use'?'Já existe uma conta com este e-mail. Peça para a pessoa entrar no sistema e pedir acesso: o pedido aparece aqui para você liberar.':errMsg(x); }
+    finally{ add.disabled=false; }
+  });
+  body.append(h('section',null,h('h3',{text:'Cadastrar usuário'}),
+    h('div',{class:'row3'},h('div',null,h('label',{class:'l',text:'Nome'}),nome),h('div',null,h('label',{class:'l',text:'E-mail'}),em),h('div',null,h('label',{class:'l',text:'Perfil'}),pf),add),
+    h('div',{class:'msg',style:'color:var(--muted)',text:'A pessoa recebe um e-mail para criar a própria senha. Você não vê nem define a senha de ninguém.'}),msg));
+  // pedidos
+  var pedSec=h('section',{hidden:true}), pedList=h('div',{class:'ulist'});
+  pedSec.append(h('h3',{text:'Pedidos de acesso'}),pedList); body.append(pedSec);
+  // usuários
+  var uList=h('div',{class:'ulist'}); body.append(h('section',null,h('h3',{text:'Usuários cadastrados'}),uList));
+  Adm.un.push(db.collection('pedidos').onSnapshot(function(snap){
+    pedList.innerHTML=''; pedSec.hidden=snap.empty;
+    snap.docs.forEach(function(d){ var p=d.data(), sel=perfilSel('gab25'), ok=h('button',{class:'btn sm primary',type:'button',text:'Liberar'}), no=h('button',{class:'btn sm ghost danger',type:'button',text:'Recusar'});
+      ok.addEventListener('click',async function(){ ok.disabled=true; try{ await db.doc('usuarios/'+d.id).set({nome:p.nome,email:p.email,gabinete:sel.value,criadoEm:now(),criadoPor:S.me.uid}); await db.doc('pedidos/'+d.id).delete(); toast('Acesso liberado para '+p.nome+'.'); }catch(x){ toast(errMsg(x),true); ok.disabled=false; } });
+      no.addEventListener('click',async function(){ no.disabled=true; try{ await db.doc('pedidos/'+d.id).delete(); }catch(x){ toast(errMsg(x),true); no.disabled=false; } });
+      pedList.append(h('div',{class:'urow'},h('b',{text:p.nome}),h('span',{class:'em',text:p.email+' · '+fmtData(p.em)}),sel,h('span',{style:'display:flex;gap:6px'},ok,no))); });
+  },function(e){ pedSec.hidden=false; pedList.textContent=errMsg(e); }));
+  Adm.un.push(db.collection('usuarios').onSnapshot(function(snap){
+    uList.innerHTML='';
+    var us=snap.docs.map(function(d){ var u=d.data(); u.id=d.id; return u; }).sort(function(a,b){ return (a.bloqueado?1:0)-(b.bloqueado?1:0)||String(a.gabinete).localeCompare(String(b.gabinete))||String(a.nome).localeCompare(String(b.nome)); });
+    us.forEach(function(u){ var eu=u.id===S.me.uid, sel=perfilSel(u.gabinete); sel.disabled=eu||!!u.bloqueado;
+      sel.addEventListener('change',async function(){ try{ await db.doc('usuarios/'+u.id).update({gabinete:sel.value,atualizadoEm:now(),atualizadoPor:S.me.uid}); toast('Perfil de '+u.nome+' alterado.'); }catch(x){ toast(errMsg(x),true); sel.value=u.gabinete; } });
+      var bl=null; if(!eu){ bl=h('button',{class:'btn sm'+(u.bloqueado?'':' ghost danger'),type:'button',text:u.bloqueado?'Desbloquear':'Bloquear'}); var arm=false, t;
+        bl.addEventListener('click',async function(){
+          if(!u.bloqueado&&!arm){ arm=true; bl.textContent='Confirmar bloqueio'; t=setTimeout(function(){ arm=false; bl.textContent='Bloquear'; },4000); return; }
+          clearTimeout(t); bl.disabled=true;
+          try{ await db.doc('usuarios/'+u.id).update({bloqueado:!u.bloqueado,atualizadoEm:now(),atualizadoPor:S.me.uid}); toast((u.bloqueado?'Acesso liberado para ':'Acesso bloqueado para ')+u.nome+'.'); }catch(x){ toast(errMsg(x),true); bl.disabled=false; } }); }
+      uList.append(h('div',{class:'urow'+(u.bloqueado?' bloq':'')},h('span',null,h('b',{text:u.nome||'(sem nome)'}),eu?h('span',{class:'tag',text:'você · administrador'}):null,u.bloqueado?h('span',{class:'tag',text:'bloqueado'}):null),
+        h('span',{class:'em',text:u.email||''}),sel,bl||h('span'))); });
+  },function(e){ uList.textContent=errMsg(e); }));
+}
+$('#admBtn').addEventListener('click',abrirAdm);
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&$('#admOv')) fecharAdm(); });
 
 /* ═════════ DADOS AO VIVO ═════════ */
 var unPautas=null;
@@ -2726,7 +2815,7 @@ if(!configOk()){
 }
 if(!window.firebase||!window.JSZip){ document.body.prepend(h('div',{class:'toast bad',text:'Não foi possível carregar as bibliotecas. Verifique a conexão e recarregue a página.'})); return; }
 firebase.initializeApp(FIREBASE_CONFIG);
-auth=firebase.auth(); db=firebase.firestore();
+auth=firebase.auth(); db=firebase.firestore(); try{ auth.languageCode='pt-BR'; }catch(e){}
 if(window.__EMULADOR__){ auth.useEmulator(window.__EMULADOR__.auth); db.useEmulator(window.__EMULADOR__.host,window.__EMULADOR__.fsPort); }
 auth.onAuthStateChanged(onUser);
 })();
