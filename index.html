@@ -209,8 +209,21 @@ body.dragging .drop-over{display:flex}
 .adm .urow.bloq{opacity:.6}
 .adm .tag{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--sunk);color:var(--muted);margin-left:6px}
 .adm .msg{font-size:12.5px;margin-top:8px}
+.adm .urow.c5{grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) 120px 200px 140px}
+.adm .ult{font-size:12px;color:var(--muted)}
+.adm .acc{display:grid;grid-template-columns:130px minmax(0,1.3fr) 90px minmax(0,1fr) 140px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line2);font-size:12.5px}
+.adm .acc:first-child{border-top:0}
+.adm .acc>.tag{justify-self:end;margin-right:6px}
+.adm .urow>.btn{justify-self:start}
+.adm .acc .em{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm .acc.barr{background:var(--warn-soft)}
+.adm .tag.bad{background:var(--bad);color:#fff}
+.adm .acchead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.adm .acchead h3{margin:0;flex:1}
+.adm .acchead select{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit;font:inherit;font-size:12.5px;max-width:260px}
+.adm .acclist{max-height:340px;overflow:auto}
 .adm .msg.ok{color:var(--ok)} .adm .msg.bad{color:var(--bad)}
-@media (max-width:700px){.adm .row3,.adm .urow{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){.adm .row3,.adm .urow,.adm .urow.c5,.adm .acc{grid-template-columns:minmax(0,1fr)}}
 .tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:8px;cursor:pointer;font-weight:600;color:var(--muted)}
 .tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
 .auth-box form{display:flex;flex-direction:column;gap:12px}
@@ -1128,6 +1141,18 @@ var auth, db;
 /* administrador: único que cadastra usuários. Deve ser o mesmo e-mail definido em firestore.rules (função adminEmail). */
 var ADMIN_EMAIL='essgilva@trf5.jus.br';
 function ehAdmin(u){ return !!(u&&u.email&&u.email.toLowerCase()===ADMIN_EMAIL); }
+/* registro de acessos: cada entrada (ou tentativa barrada) é gravada uma vez a cada 30 minutos por usuário */
+function dispositivo(){ var u=navigator.userAgent||'';
+  var b=/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Firefox\//.test(u)?'Firefox':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':'Navegador';
+  var o=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac OS X/.test(u)?'Mac':/Linux/.test(u)?'Linux':'outro sistema';
+  return b+' · '+o; }
+async function registrarAcesso(user,tipo,perfil,nome){
+  try{ var k='gp:acc:'+user.uid+':'+tipo, t=Date.now(), ult=0; try{ ult=+localStorage.getItem(k)||0; }catch(e){}
+    if(t-ult<30*60*1000) return; try{ localStorage.setItem(k,String(t)); }catch(e){}
+    var em=now();
+    await db.collection('acessos').add({uid:user.uid,nome:nome||user.displayName||'',email:(user.email||'').toLowerCase(),perfil:perfil||'',tipo:tipo,em:em,disp:dispositivo()});
+    if(tipo==='entrada') await db.doc('usuarios/'+user.uid).update({ultimoAcesso:em});
+  }catch(e){ console.warn('registro de acesso',e); } }
 
 /* ───────── utilidades ───────── */
 function h(tag,attrs){
@@ -1395,9 +1420,10 @@ async function onUser(user){
     var snap=await db.doc('usuarios/'+user.uid).get();
     if(!snap.exists){
       if(ehAdmin(user)&&user.emailVerified){ showAuth(profileView(user)); return; }
+      registrarAcesso(user,'sem_acesso','',user.displayName);
       showAuth(await semAcessoView(user)); return;
     }
-    if(snap.data().bloqueado){ showAuth(h('div',{class:'auth-box'},brandH1('Acesso bloqueado'),h('p',{text:'Seu acesso foi bloqueado pelo administrador do sistema. Procure-o se for um engano.'}),h('button',{class:'btn',type:'button',text:'Sair',onclick:function(){auth.signOut();}}))); return; }
+    if(snap.data().bloqueado){ registrarAcesso(user,'bloqueado',snap.data().gabinete,snap.data().nome); showAuth(h('div',{class:'auth-box'},brandH1('Acesso bloqueado'),h('p',{text:'Seu acesso foi bloqueado pelo administrador do sistema. Procure-o se for um engano.'}),h('button',{class:'btn',type:'button',text:'Sair',onclick:function(){auth.signOut();}}))); return; }
     start(user);
   }catch(e){ showAuth(h('div',{class:'auth-box'},brandH1('Acesso não liberado'),h('p',{text:errMsg(e)}),h('button',{class:'btn',type:'button',text:'Sair',onclick:function(){auth.signOut();}}))); }
 }
@@ -1409,6 +1435,7 @@ async function start(user){
   var who=$('#who'); who.innerHTML=''; who.append(h('span',{class:'sig',text:S.me.gab==='secretaria'?'SEC':(g?g.sigla:'?')}),h('span',{text:S.me.nome+' · '+(S.me.gab==='secretaria'?'Secretaria':'Gab '+(g?g.num:'?'))}));
   document.body.classList.toggle('perfil-sec',S.me.gab==='secretaria');
   $('#admBtn').hidden=!ehAdmin(user);
+  registrarAcesso(user,'entrada',S.me.gab,S.me.nome);
   listenPautas();
 }
 $('#logout').addEventListener('click',async function(){ Hist.commitAll(); await Save.flush(); fecharAdm(); auth.signOut(); });
@@ -1461,7 +1488,23 @@ function abrirAdm(){
   var pedSec=h('section',{hidden:true}), pedList=h('div',{class:'ulist'});
   pedSec.append(h('h3',{text:'Pedidos de acesso'}),pedList); body.append(pedSec);
   // usuários
-  var uList=h('div',{class:'ulist'}); body.append(h('section',null,h('h3',{text:'Usuários cadastrados'}),uList));
+  var uList=h('div',{class:'ulist'}); body.append(h('section',null,h('h3',{text:'Usuários cadastrados'}),h('div',{class:'urow c5',style:'font-size:11.5px;color:var(--muted);font-weight:600;padding-top:0'},h('span',{text:'Nome'}),h('span',{text:'E-mail'}),h('span',{text:'Último acesso'}),h('span',{text:'Perfil'}),h('span')),uList));
+  // registro de acessos
+  var filtro=h('select',{'aria-label':'Filtrar registro de acessos'}), accList=h('div',{class:'acclist'}), accs=[];
+  var PNOME={gab25:'Gab 25',gab26:'Gab 26',gab27:'Gab 27',secretaria:'Secretaria'}, TIPO={bloqueado:'bloqueado',sem_acesso:'sem acesso liberado'};
+  Adm.fillFiltro=function(){ var v=filtro.value; filtro.innerHTML=''; filtro.append(h('option',{value:'',text:'Todos os usuários'}),h('option',{value:'__barr',text:'Só tentativas barradas'}));
+    (Adm.users||[]).forEach(function(u){ filtro.append(h('option',{value:u.id,text:u.nome||u.email})); }); filtro.value=v||''; };
+  function drawAcc(){ accList.innerHTML=''; var f=filtro.value;
+    var vis=accs.filter(function(a){ return !f||(f==='__barr'?a.tipo!=='entrada':a.uid===f); });
+    if(!vis.length){ accList.append(h('div',{class:'ult',text:'Nenhum acesso registrado.'})); return; }
+    vis.forEach(function(a){ var barr=a.tipo!=='entrada';
+      accList.append(h('div',{class:'acc'+(barr?' barr':'')},h('span',{text:fmtData(a.em)}),h('span',{class:'em',title:a.email},h('b',{text:a.nome||'(sem nome)'}),' · '+a.email),
+        h('span',{text:PNOME[a.perfil]||'—'}),h('span',{class:'em',text:a.disp||''}),barr?h('span',{class:'tag bad',text:TIPO[a.tipo]||a.tipo}):h('span',{class:'tag',text:'entrada'}))); }); }
+  filtro.addEventListener('change',drawAcc); Adm.fillFiltro();
+  body.append(h('section',null,h('div',{class:'acchead'},h('h3',{text:'Registro de acessos'}),filtro),accList,h('div',{class:'ult',style:'margin-top:6px',text:'Últimos 200 acessos. Reaberturas do sistema em menos de 30 minutos contam como um só acesso. Senhas erradas não ficam registradas.'})));
+  Adm.un.push(db.collection('acessos').orderBy('em','desc').limit(200).onSnapshot(function(snap){
+    accs=snap.docs.map(function(d){ return d.data(); }).sort(function(a,b){ return String(b.em).localeCompare(String(a.em)); }).slice(0,200); drawAcc();
+  },function(e){ accList.textContent=errMsg(e); }));
   Adm.un.push(db.collection('pedidos').onSnapshot(function(snap){
     pedList.innerHTML=''; pedSec.hidden=snap.empty;
     snap.docs.forEach(function(d){ var p=d.data(), sel=perfilSel('gab25'), ok=h('button',{class:'btn sm primary',type:'button',text:'Liberar'}), no=h('button',{class:'btn sm ghost danger',type:'button',text:'Recusar'});
@@ -1479,8 +1522,9 @@ function abrirAdm(){
           if(!u.bloqueado&&!arm){ arm=true; bl.textContent='Confirmar bloqueio'; t=setTimeout(function(){ arm=false; bl.textContent='Bloquear'; },4000); return; }
           clearTimeout(t); bl.disabled=true;
           try{ await db.doc('usuarios/'+u.id).update({bloqueado:!u.bloqueado,atualizadoEm:now(),atualizadoPor:S.me.uid}); toast((u.bloqueado?'Acesso liberado para ':'Acesso bloqueado para ')+u.nome+'.'); }catch(x){ toast(errMsg(x),true); bl.disabled=false; } }); }
-      uList.append(h('div',{class:'urow'+(u.bloqueado?' bloq':'')},h('span',null,h('b',{text:u.nome||'(sem nome)'}),eu?h('span',{class:'tag',text:'você · administrador'}):null,u.bloqueado?h('span',{class:'tag',text:'bloqueado'}):null),
-        h('span',{class:'em',text:u.email||''}),sel,bl||h('span'))); });
+      uList.append(h('div',{class:'urow c5'+(u.bloqueado?' bloq':'')},h('span',null,h('b',{text:u.nome||'(sem nome)'}),eu?h('span',{class:'tag',text:'você · administrador'}):null,u.bloqueado?h('span',{class:'tag',text:'bloqueado'}):null),
+        h('span',{class:'em',text:u.email||''}),h('span',{class:'ult',title:'Último acesso',text:u.ultimoAcesso?fmtData(u.ultimoAcesso):'sem acesso'}),sel,bl||h('span'))); });
+    Adm.users=us; if(Adm.fillFiltro) Adm.fillFiltro();
   },function(e){ uList.textContent=errMsg(e); }));
 }
 $('#admBtn').addEventListener('click',abrirAdm);
