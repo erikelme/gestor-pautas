@@ -2218,6 +2218,9 @@ function refreshSide(){
       ['mantidos','Destaques mantidos',ps.filter(temMantido).length],['sustentacao','Sustentação oral',ps.filter(sust).length],['oposicao','Oposição ao julgamento virtual',ps.filter(function(p){ return !!(p.marcas&&p.marcas.oposicao); }).length],['recvirtual','Recebido da Sessão Virtual',ps.filter(function(p){ return !!(p.marcas&&p.marcas.recvirtual); }).length],['embargos','Embargos de Declaração',ps.filter(function(p){ return !!(p.marcas&&p.marcas.embargos); }).length],['impedimento','Impedimento',ps.filter(temImpedimento).length],['anterior','Pauta anterior',ps.filter(function(p){ return anterioresDe(p).length>0; }).length],['alterados','Alterados',ps.filter(edited).length]]
       .concat(procsRetirados().length||S.filter==='retirados'?[['retirados','Retirados',procsRetirados().length]]:[]);
   }
+  // Sustentação oral, Embargos de Declaração e Recebido da Sessão Virtual logo abaixo de "Todos"
+  var topo=['sustentacao','embargos','recvirtual'].map(function(k){ return fl.find(function(c){ return c[0]===k; }); }).filter(Boolean);
+  fl=fl.filter(function(c){ return topo.indexOf(c)<0; }); fl.splice(1,0,topo[0],topo[1],topo[2]); fl=fl.filter(Boolean);
   var atual=fl.find(function(c){return c[0]===S.filter;})||fl[0];
   var tog=h('button',{type:'button',class:'ftog'+(S.filtersOpen?' open':''),'aria-expanded':String(!!S.filtersOpen),onclick:function(){ S.filtersOpen=!S.filtersOpen; refreshSide(); }},
     h('span',{class:'flbl',text:'Filtro:'}),h('b',{text:atual[1]}),h('span',{class:'mono',text:String(atual[2])}),h('span',{class:'fchev','aria-hidden':'true',text:'▸'}));
