@@ -317,7 +317,8 @@ body.dragging .drop-over{display:flex}
 .ftog b{font-weight:600;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ftog .fchev{color:var(--muted);transition:transform .15s}
 .ftog.open .fchev{transform:rotate(90deg)}
-.flist{display:flex;flex-direction:column;margin-top:4px;border:1px solid var(--line);border-radius:7px;background:var(--panel);overflow:hidden}
+.flist{display:flex;flex-direction:column;margin-top:4px;border:1px solid var(--line);border-radius:7px;background:var(--panel);max-height:max(150px,min(460px,calc((100vh - var(--bar-h,120px)) * 0.45)));overflow-y:auto;overscroll-behavior:contain;flex:none;position:relative}
+.fopt{flex:none}
 .fopt{display:flex;justify-content:space-between;gap:8px;border:0;border-bottom:1px solid var(--line2);background:none;padding:6px 10px;font-size:13px;text-align:left;cursor:pointer;color:var(--ink)}
 .fopt:last-child{border-bottom:0}
 .fopt:hover{background:var(--sunk)}
@@ -2192,7 +2193,7 @@ function renderSide(){
   refreshSide();
 }
 function refreshSide(){
-  var chips=$('#chips'); if(!chips) return; chips.innerHTML=''; var fl=[];
+  var chips=$('#chips'); if(!chips) return; var flOld=chips.querySelector('.flist'), flScroll=flOld?flOld.scrollTop:null; chips.innerHTML=''; var fl=[];
   var ps=procsList(), rel=isRelator();
   [['todos','Todos',ps.length],
    ['destaque',rel?'Aguardando resposta':'Com destaque',ps.filter(rel?semDecisao:comDestaque).length]]
@@ -2225,8 +2226,14 @@ function refreshSide(){
   var tog=h('button',{type:'button',class:'ftog'+(S.filtersOpen?' open':''),'aria-expanded':String(!!S.filtersOpen),onclick:function(){ S.filtersOpen=!S.filtersOpen; refreshSide(); }},
     h('span',{class:'flbl',text:'Filtro:'}),h('b',{text:atual[1]}),h('span',{class:'mono',text:String(atual[2])}),h('span',{class:'fchev','aria-hidden':'true',text:'▸'}));
   chips.append(tog);
-  if(S.filtersOpen) chips.append(h('div',{class:'flist',role:'listbox','aria-label':'Filtros'},fl.map(function(c){
-    return h('button',{type:'button',role:'option','aria-selected':String(S.filter===c[0]),class:'fopt'+(S.filter===c[0]?' on':''),onclick:function(){ S.filter=c[0]; S.filtersOpen=false; refreshSide(); }},h('span',{text:c[1]}),h('span',{class:'mono',text:String(c[2])})); })));
+  if(S.filtersOpen){
+    var flEl=h('div',{class:'flist',role:'listbox','aria-label':'Filtros'},fl.map(function(c){
+      return h('button',{type:'button',role:'option','aria-selected':String(S.filter===c[0]),class:'fopt'+(S.filter===c[0]?' on':''),onclick:function(){ S.filter=c[0]; S.filtersOpen=false; refreshSide(); }},h('span',{text:c[1]}),h('span',{class:'mono',text:String(c[2])})); }));
+    chips.append(flEl);
+    // mantém a posição da rolagem quando a lista é redesenhada; ao abrir, mostra o filtro selecionado
+    if(flScroll!=null) flEl.scrollTop=flScroll;
+    else { var onEl=flEl.querySelector('.fopt.on'); if(onEl&&onEl.offsetTop+onEl.offsetHeight>flEl.clientHeight) flEl.scrollTop=onEl.offsetTop-flEl.clientHeight/2+onEl.offsetHeight/2; }
+  }
   var sb=selBar(); if(sb) chips.append(sb);
   renderList();
 }
