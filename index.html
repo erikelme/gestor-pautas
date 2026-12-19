@@ -417,7 +417,7 @@ body.perfil-sec #up{display:none}
       <div class="sf" style="flex:2 1 320px"><label for="m_orgao">Órgão julgador</label><input id="m_orgao" data-meta="orgao"></div>
       <div class="sf" style="flex:0 1 190px"><label for="m_gab">Gabinete relator</label><select id="m_gab"></select></div>
       <div class="sf" style="flex:1 1 150px"><label for="m_tipo">Sessão</label><input id="m_tipo" data-meta="tipoSessao"></div>
-      <div class="sf" style="flex:0 1 230px"><label for="m_data">Período</label><div class="per"><input id="m_data" data-meta="dataSessao" class="mono" inputmode="numeric" placeholder="dd/mm/aaaa" aria-describedby="m_fim" title="Início da sessão; o fim é calculado (início + 7 dias)"><span id="m_fim" class="mono"></span></div></div>
+      <div class="sf" style="flex:0 0 auto"><label for="m_data">Período</label><div class="per"><input id="m_data" data-meta="dataSessao" class="mono" inputmode="numeric" placeholder="dd/mm/aaaa" aria-describedby="m_fim" title="Data do cabeçalho da pauta. Sessão virtual: período de 7 dias (turmas especializadas: esta data é o fim; demais: é o início)"><span id="m_fim" class="mono"></span></div></div>
       <div class="counts" id="counts"></div>
     </div>
   </div>
@@ -1143,10 +1143,10 @@ var TURMAS=[
   {id:'t8',nome:'8ª Turma (antiga)',curto:'8ª antiga',sec:'sec8',gabs:[{id:'gab25',num:'25',nome:'Gab 25 - Des. IVAN LIRA',curto:'Des. Ivan Lira',sigla:'IL'},
     {id:'gab26',num:'26',nome:'Gab 26 - Des. MAGNUS DELGADO',curto:'Des. Magnus Delgado',sigla:'MD'},
     {id:'gab27',num:'27',nome:'Gab 27 - Desa. ISABELLE MARNE (Convocada)',curto:'Desa. Isabelle Marne',sigla:'IM'}]},
-  {id:'t6',nome:'6ª Turma (esp.)',curto:'6ª esp.',sec:'sec6',gabs:[{id:'gab117',num:'117',nome:'Gab 117 - Des. FREDERICO DANTAS',curto:'Des. Frederico Dantas',sigla:'FD'},
+  {id:'t6',nome:'6ª Turma (esp.)',curto:'6ª esp.',esp:true,sec:'sec6',gabs:[{id:'gab117',num:'117',nome:'Gab 117 - Des. FREDERICO DANTAS',curto:'Des. Frederico Dantas',sigla:'FD'},
     {id:'gab124',num:'124',nome:'Gab 124 - Des. IVAN LIRA',curto:'Des. Ivan Lira',sigla:'IL'},
     {id:'gab125',num:'125',nome:'Gab 125 - Des. MAGNUS DELGADO',curto:'Des. Magnus Delgado',sigla:'MD'}]},
-  {id:'t7',nome:'7ª Turma (esp.)',curto:'7ª esp.',sec:'sec7',gabs:[{id:'gab110',num:'110',nome:'Gab 110 - Des. ÉLIO WANDERLEY DE SIQUEIRA FILHO',curto:'Des. Élio Wanderley',sigla:'EW'},
+  {id:'t7',nome:'7ª Turma (esp.)',curto:'7ª esp.',esp:true,sec:'sec7',gabs:[{id:'gab110',num:'110',nome:'Gab 110 - Des. ÉLIO WANDERLEY DE SIQUEIRA FILHO',curto:'Des. Élio Wanderley',sigla:'EW'},
     {id:'gab126',num:'126',nome:'Gab 126 - Desa. ISABELLE MARNE',curto:'Desa. Isabelle Marne',sigla:'IM'},
     {id:'gab127',num:'127',nome:'Gab 127 - Des. BRUNO TEIXEIRA DE PAIVA',curto:'Des. Bruno Teixeira',sigla:'BT'}]}];
 TURMAS.forEach(function(t){ t.gabs.forEach(function(g){ g.turma=t.id; }); });
@@ -1342,11 +1342,17 @@ function partiesLabel(p){
   var first=a[0], other=a.find(function(x){return x.polo!==first.polo;});
   return first.nome+(other?' × '+other.nome:'');
 }
-/* período da sessão virtual: quinta a quinta (início + 7 dias) */
+/* período da sessão virtual (7 dias).
+   Pautas antigas: a data do cabeçalho é o início (02/02 → 02/02 a 09/02).
+   Pautas das turmas especializadas (esp:true) enviadas a partir de 19/12/2026 têm meta.contaParaTras:
+   a data do cabeçalho é o fim (02/02 → 26/01 a 02/02). */
 function addDias(d,n){ var m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(d||''); if(!m) return ''; var t=new Date(+m[3],+m[2]-1,+m[1]+n); return ('0'+t.getDate()).slice(-2)+'/'+('0'+(t.getMonth()+1)).slice(-2)+'/'+t.getFullYear(); }
-function fimSessao(meta){ if(!meta||!meta.dataSessao) return ''; if(meta.dataFim) return meta.dataFim; return /virtual/i.test(meta.tipoSessao||'')?addDias(meta.dataSessao,7):''; }
+function paraTras(meta){ return !!(meta&&meta.contaParaTras&&!meta.dataFim&&/virtual/i.test(meta.tipoSessao||'')); }
+function iniSessao(meta){ if(!meta||!meta.dataSessao) return ''; return paraTras(meta)?addDias(meta.dataSessao,-7):meta.dataSessao; }
+function fimSessao(meta){ if(!meta||!meta.dataSessao) return ''; if(meta.dataFim) return meta.dataFim; if(paraTras(meta)) return meta.dataSessao; return /virtual/i.test(meta.tipoSessao||'')?addDias(meta.dataSessao,7):''; }
+function fimTexto(meta){ if(paraTras(meta)) return '(fim; início '+iniSessao(meta)+')'; var f=fimSessao(meta); return f&&f!==meta.dataSessao?'a '+f:''; }
 function periodo(meta,curto){
-  var i=meta&&meta.dataSessao||'', f=fimSessao(meta); if(!i) return ''; if(!f||f===i) return i;
+  var i=iniSessao(meta), f=fimSessao(meta); if(!i) return ''; if(!f||f===i) return i;
   if(curto&&i.slice(6)===f.slice(6)) return i.slice(0,5)+' a '+f;
   return i+' a '+f;
 }
@@ -1358,7 +1364,7 @@ function grupoKey(x){ return (x.meta.tipoSessao||'')+'|'+(x.meta.dataSessao||'')
 function classificar(){
   var hoje=hojeKey(), grupos={};
   S.pautas.forEach(function(x){ if(!x.meta) return; var k=grupoKey(x); (grupos[k]=grupos[k]||{key:k,meta:x.meta,pautas:[]}).pautas.push(x); });
-  var gl=Object.keys(grupos).map(function(k){ var g=grupos[k]; g.ini=keyOf(g.meta.dataSessao); g.fim=ehVirtual(g.meta)?keyOf(fimSessao(g.meta)):g.ini; g.virtual=ehVirtual(g.meta);
+  var gl=Object.keys(grupos).map(function(k){ var g=grupos[k]; g.ini=keyOf(iniSessao(g.meta)); g.fim=ehVirtual(g.meta)?keyOf(fimSessao(g.meta)):g.ini; g.virtual=ehVirtual(g.meta);
     g.pautas.sort(function(a,b){ var ga=gabById(a.gabinete), gb=gabById(b.gabinete); return (ga?+ga.num:99)-(gb?+gb.num:99); }); return g; });
   var vAnd=gl.filter(function(g){ return g.virtual&&g.ini&&g.ini<=hoje&&hoje<=g.fim; });
   var limite=vAnd.length?Math.max.apply(null,vAnd.map(function(g){return g.fim;})):keyOf(addDias(String(hoje).replace(/(\d{4})(\d{2})(\d{2})/,'$3/$2/$1'),7));
@@ -1404,7 +1410,7 @@ function renderPnav(){
   }
   nav.append(h('span',{class:'pmore'},menuBtn('Futuras',c.futuras),menuBtn('Anteriores',c.anteriores,true)));
 }
-function dateKey(pa){ var m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(pa.meta&&pa.meta.dataSessao||''); return m?+(m[3]+m[2]+m[1]):0; }
+function dateKey(pa){ return keyOf(iniSessao(pa.meta)); }
 function pautaLabel(x){ var g=gabById(x.gabinete); return (periodo(x.meta,true)||'s/ data')+' · '+(x.meta.tipoSessao||'Sessão')+' · '+(g?'Gab '+g.num+' ('+g.sigla+')':'gabinete não identificado')+' · '+(x.nProcessos||0)+' processos'; }
 
 /* ═════════ AUTENTICAÇÃO ═════════ */
@@ -1695,6 +1701,7 @@ async function importFile(file){
     var meuNaTurma=S.me.perfis.find(function(p){ return turmaDoPerfil(p)===turma&&!ehSecId(p); });
     if(!meuNaTurma){ toast('Esta pauta é da '+(tObj?tObj.nome:'turma não identificada')+', e você não tem perfil de gabinete nessa turma.',true); return; }
     if(turma!==S.turma) await trocarTurma(turma);
+    if(tObj&&tObj.esp&&ehVirtual(r.meta)&&!r.meta.dataFim) r.meta.contaParaTras=true;   // turma especializada: data do cabeçalho = fim do período
     if(!gabId) gab=meuNaTurma;
     var dup=S.pautas.find(function(x){ return x.gabinete===gab&&x.meta.dataSessao===r.meta.dataSessao&&x.meta.tipoSessao===r.meta.tipoSessao; });
     if(dup){ toast('Esta pauta já está no sistema (enviada por '+(dup.criadoPorNome||'outro usuário')+'). Abrindo a existente.'); openPauta(dup.id); return; }
@@ -2032,7 +2039,7 @@ function renderTop(){
     var mg=$('#m_gab'); mg.innerHTML=''; mg.append(h('option',{value:'',text:'Não identificado'})); GABS.forEach(function(g){ mg.append(h('option',{value:g.id,text:g.nome.replace(' (Convocada)','')})); });
     mg.value=pa.gabinete||''; mg.disabled=!podeGab; mg.title=podeGab?'Gabinete não identificado no cabeçalho: confirme o gabinete relator. Depois de escolhido, o campo trava.':'Definido pelo cabeçalho da pauta';
     document.querySelectorAll('[data-meta]').forEach(function(i){ if(document.activeElement!==i) i.value=pa.meta[i.dataset.meta]||''; i.readOnly=!isRelator(pa); });
-    var fimT=fimSessao(pa.meta); $('#m_fim').textContent=fimT&&fimT!==pa.meta.dataSessao?'a '+fimT:'';
+    $('#m_fim').textContent=fimTexto(pa.meta);
     renderCounts();
   }
   measure();
@@ -2056,7 +2063,7 @@ function renderCounts(){
 }
 document.querySelectorAll('[data-meta]').forEach(function(inp){
   inp.addEventListener('input',function(){ var pa=curPauta(); if(!pa||!isRelator(pa)) return; pa.meta[inp.dataset.meta]=inp.value;
-    if(inp.dataset.meta==='dataSessao'||inp.dataset.meta==='tipoSessao'){ if(pa.meta.dataFim){ var nf=/virtual/i.test(pa.meta.tipoSessao||'')?addDias(pa.meta.dataSessao,7):''; if(nf) pa.meta.dataFim=nf; } var f=fimSessao(pa.meta); $('#m_fim').textContent=f&&f!==pa.meta.dataSessao?'a '+f:''; }
+    if(inp.dataset.meta==='dataSessao'||inp.dataset.meta==='tipoSessao'){ if(pa.meta.dataFim){ var nf=/virtual/i.test(pa.meta.tipoSessao||'')?addDias(pa.meta.dataSessao,7):''; if(nf) pa.meta.dataFim=nf; } $('#m_fim').textContent=fimTexto(pa.meta); }
     savePauta(pa); });
   inp.addEventListener('change',function(){ if(inp.dataset.meta==='dataSessao'||inp.dataset.meta==='tipoSessao'){ renderTop(); if(S.sel) renderForm(); } });
 });
