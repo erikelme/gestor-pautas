@@ -1640,6 +1640,7 @@ function openPauta(pid){
   S.selMode=false; S.selSet={};
   S.cur=pid; S.sel=null; S.procs={}; S.dest={}; S.obs={}; S.hist={}; S.anal={}; S.rasc={}; S.acordo={}; S.ant={}; S.antDest={}; try{ localStorage.setItem('gp:last',pid); }catch(e){}
   var base=db.collection('pautas').doc(pid), loaded={p:false};
+  S.perCtx={}; if(S.scope==='periodo') setTimeout(function(){ if(S.cur===pid) loadPeriodo(); },0);
   render();
   S.unsub.push(base.collection('processos').onSnapshot(function(snap){
     var selChanged=false;
@@ -2243,7 +2244,76 @@ function antBlock(x){
   return det;
 }
 function abrirAnterior(x,procId){ openPauta(x.pa?x.pa.id:x.id); var iv=setInterval(function(){ if(S.procs[procId]){ clearInterval(iv); select(procId); } },150); setTimeout(function(){clearInterval(iv);},6000); }
+/* filtro aplicado a um processo, no contexto da pauta em S (dados de destaques, análises etc. da pauta em S.cur) */
+function passaFiltro(p,f){
+  if(f==='ementa'&&p.situacao!=='ementa') return false;
+  if(f==='elaboracao'&&p.situacao!=='elaboracao') return false;
+  if(f==='destaque'&&!(isRelator()||isSec()?semDecisao(p):comDestaque(p))) return false;
+  if(f==='todosdest'&&!comDestaque(p)) return false;
+  if(f==='meus'&&!destOf(p.id).some(function(d){return d.gab===S.me.gab;})) return false;
+  if(f==='alterados'&&!edited(p)) return false;
+  if(f==='naoanal'&&analiseDe(p.id,S.me.gab)!=='pendente') return false;
+  if(f==='semdest'&&analiseDe(p.id,S.me.gab)!=='sem') return false;
+  if(f==='rever'&&!alteradoApos(p.id,S.me.gab)) return false;
+  if(f==='acordo'&&!aguardaAcordo(p,S.me.gab)) return false;
+  if(f==='aguardpos'&&!aguardaPosicao(p)) return false;
+  if(f==='mantidos'&&!temMantido(p)) return false;
+  if(f==='sustentacao'&&!(p.marcas&&p.marcas.sustentacao)) return false;
+  if(f==='oposicao'&&!(p.marcas&&p.marcas.oposicao)) return false;
+  if(f==='recvirtual'&&!(p.marcas&&p.marcas.recvirtual)) return false;
+  if(f==='embargos'&&!(p.marcas&&p.marcas.embargos)) return false;
+  if(f==='impedimento'&&!temImpedimento(p)) return false;
+  if(f==='anterior'&&!anterioresDe(p).length) return false;
+  if(f==='acatado'&&!temSit(p,'acatado')) return false;
+  if(f==='parcial'&&!temSit(p,'parcial')) return false;
+  if(f==='naoacatado'&&!temSit(p,'nao_acatado')) return false;
+  if(f==='aguardando'&&!outrosGabs().some(function(g){ return analiseDe(p.id,g.id)==='pendente'; })) return false;
+  return true;
+}
+/* ─── "Pautas do período": as outras pautas da mesma sessão, com destaques, análises, concordâncias e histórico ─── */
+function pautasPeriodo(){ var pc=curPauta(); if(!pc||!pc.meta) return [];
+  return S.pautas.filter(function(x){ return x.meta&&x.meta.dataSessao===pc.meta.dataSessao&&(x.meta.tipoSessao||'')===(pc.meta.tipoSessao||''); })
+    .sort(function(a,b){ var ga=gabById(a.gabinete), gb=gabById(b.gabinete); return (ga?+ga.num:999)-(gb?+gb.num:999); }); }
+S.perCtx={};
+async function loadPeriodo(){
+  var cur=S.cur, outras=pautasPeriodo().filter(function(x){ return x.id!==cur; });
+  await Promise.all(outras.map(async function(x){
+    try{ var base=db.collection('pautas').doc(x.id), res=await Promise.all(['processos','destaques','acordos','analises','historico'].map(function(c){ return base.collection(c).get(); }));
+      var c={procs:{},dest:{},acordo:{},anal:{},hist:{}};
+      res[0].docs.forEach(function(d){ var v=d.data(); v.id=d.id; v._pauta=x.id; v._dest=[]; c.procs[d.id]=v; });
+      res[1].docs.forEach(function(d){ var v=d.data(); v.id=d.id; c.dest[d.id]=v; });
+      res[2].docs.forEach(function(d){ c.acordo[d.id]=d.data(); });
+      res[3].docs.forEach(function(d){ c.anal[d.id]=d.data(); });
+      res[4].docs.forEach(function(d){ c.hist[d.id]=d.data(); });
+      S.perCtx[x.id]=c; }catch(e){ console.warn(e); }
+  }));
+  if(cur===S.cur){ refreshSide(); }
+}
+function comCtx(pid,fn){   // executa fn como se a pauta pid estivesse aberta
+  var c=S.perCtx[pid]; if(!c) return fn();
+  var bk={procs:S.procs,dest:S.dest,acordo:S.acordo,anal:S.anal,hist:S.hist,cur:S.cur,rasc:S.rasc};
+  try{ S.procs=c.procs; S.dest=c.dest; S.acordo=c.acordo; S.anal=c.anal; S.hist=c.hist; S.cur=pid; S.rasc={}; return fn(); }
+  finally{ S.procs=bk.procs; S.dest=bk.dest; S.acordo=bk.acordo; S.anal=bk.anal; S.hist=bk.hist; S.cur=bk.cur; S.rasc=bk.rasc; }
+}
+function modoPeriodo(){ return S.scope==='periodo'; }
+/* filtro selecionado, pelo nome, para achar o equivalente em cada pauta (o papel do gabinete muda: relator numa, revisor noutra) */
+function lblAtivo(){ return S.filterLblK===S.filter?S.filterLbl:null; }
+function chaveNoCtx(lista){ if(S.filter==='todos') return 'todos'; var l=lblAtivo(); var c=l?lista.find(function(x){ return x[1]===l; }):lista.find(function(x){ return x[0]===S.filter; }); return c?c[0]:null; }
+function itensDoCtx(f){
+  var base=f==='retirados'?procsRetirados():f==='todos'&&S.q?procsAll():procsList(), out=[];
+  base.forEach(function(p){ if(f==='todos'&&retirado(p)&&!S.q&&p._pauta!==undefined) return; if(!passaFiltro(p,f)) return; var m=matchInfo(p,S.q); if(m.ok) out.push({p:p,m:m}); });
+  return out;
+}
 function filtered(){
+  if(modoPeriodo()){
+    var out=[];
+    var pp=pautasPeriodo(), pc=pp.filter(function(x){ return x.id===S.cur; }).concat(pp.filter(function(x){ return x.id!==S.cur; }));   // a pauta aberta primeiro
+    pc.forEach(function(x){
+      if(x.id!==S.cur&&!S.perCtx[x.id]) return;
+      comCtx(x.id===S.cur?null:x.id,function(){ var f=chaveNoCtx(filtrosCtx()); if(f) out=out.concat(itensDoCtx(f)); });
+    });
+    return out;
+  }
   var base=S.filter==='retirados'?procsRetirados():S.filter==='todos'&&S.q?procsAll():procsList();
   if(S.scope==='todas'||S.scope==='periodo'){ var pc=curPauta();
     S.pautas.forEach(function(pa){ if(pa.id===S.cur||!S.others[pa.id]) return;
@@ -2252,28 +2322,7 @@ function filtered(){
   var out=[];
   base.forEach(function(p){
     var mine=p._pauta===undefined;
-    if(mine&&S.filter==='ementa'&&p.situacao!=='ementa') return;
-    if(mine&&S.filter==='elaboracao'&&p.situacao!=='elaboracao') return;
-    if(mine&&S.filter==='destaque'&&!(isRelator()||isSec()?semDecisao(p):comDestaque(p))) return;
-    if(mine&&S.filter==='todosdest'&&!comDestaque(p)) return;
-    if(mine&&S.filter==='meus'&&!destOf(p.id).some(function(d){return d.gab===S.me.gab;})) return;
-    if(mine&&S.filter==='alterados'&&!edited(p)) return;
-    if(mine&&S.filter==='naoanal'&&analiseDe(p.id,S.me.gab)!=='pendente') return;
-    if(mine&&S.filter==='semdest'&&analiseDe(p.id,S.me.gab)!=='sem') return;
-    if(mine&&S.filter==='rever'&&!alteradoApos(p.id,S.me.gab)) return;
-    if(mine&&S.filter==='acordo'&&!aguardaAcordo(p,S.me.gab)) return;
-    if(mine&&S.filter==='aguardpos'&&!aguardaPosicao(p)) return;
-    if(mine&&S.filter==='mantidos'&&!temMantido(p)) return;
-    if(mine&&S.filter==='sustentacao'&&!(p.marcas&&p.marcas.sustentacao)) return;
-    if(mine&&S.filter==='oposicao'&&!(p.marcas&&p.marcas.oposicao)) return;
-    if(mine&&S.filter==='recvirtual'&&!(p.marcas&&p.marcas.recvirtual)) return;
-    if(mine&&S.filter==='embargos'&&!(p.marcas&&p.marcas.embargos)) return;
-    if(mine&&S.filter==='impedimento'&&!temImpedimento(p)) return;
-    if(mine&&S.filter==='anterior'&&!anterioresDe(p).length) return;
-    if(mine&&S.filter==='acatado'&&!temSit(p,'acatado')) return;
-    if(mine&&S.filter==='parcial'&&!temSit(p,'parcial')) return;
-    if(mine&&S.filter==='naoacatado'&&!temSit(p,'nao_acatado')) return;
-    if(mine&&S.filter==='aguardando'&&!outrosGabs().some(function(g){ return analiseDe(p.id,g.id)==='pendente'; })) return;
+    if(mine&&!passaFiltro(p,S.filter)) return;
     if(!mine&&S.filter!=='todos') return;
     if(!mine&&S.filter==='todos'&&retirado(p)&&!S.q) return;
     var m=matchInfo(p,S.q); if(m.ok) out.push({p:p,m:m});
@@ -2286,15 +2335,15 @@ function renderSide(){
   inp.addEventListener('input',function(){ S.q=inp.value; renderList(); });
   var seg=h('div',{class:'seg',role:'group','aria-label':'Onde pesquisar'},
     h('button',{type:'button',class:S.scope==='pauta'?'on':'',onclick:function(){S.scope='pauta';renderSide();$('#q').focus();},text:'Esta pauta'}),
-    h('button',{type:'button',class:S.scope==='periodo'?'on':'',title:'Pautas da mesma sessão'+(curPauta()&&periodo(curPauta().meta,true)?' ('+periodo(curPauta().meta,true)+')':'')+', de todos os gabinetes da turma',onclick:async function(){S.scope='periodo';await loadOthers();renderSide();$('#q').focus();},text:'Pautas do período'}),
+    h('button',{type:'button',class:S.scope==='periodo'?'on':'',title:'Pautas da mesma sessão'+(curPauta()&&periodo(curPauta().meta,true)?' ('+periodo(curPauta().meta,true)+')':'')+', de todos os gabinetes da turma',onclick:async function(){S.scope='periodo';await loadPeriodo();renderSide();$('#q').focus();},text:'Pautas do período'}),
     h('button',{type:'button',class:S.scope==='todas'?'on':'',onclick:async function(){S.scope='todas';await loadOthers();renderSide();$('#q').focus();},text:'Todas as pautas'}));
   side.append(h('div',{class:'search'},h('label',{class:'vh',for:'q',text:'Pesquisar processos'}),h('div',{class:'sbox'},ico('search'),inp),seg,h('div',{class:'chips',id:'chips'})),
     h('div',{class:'list',id:'list',role:'listbox','aria-label':'Processos'}),
     isRelator()?h('div',{class:'list-foot'},h('button',{class:'btn sm',type:'button',onclick:newProc},ico('plus'),'Incluir processo na pauta')):'');
   refreshSide();
 }
-function refreshSide(){
-  var chips=$('#chips'); if(!chips) return; var flOld=chips.querySelector('.flist'), flScroll=flOld?flOld.scrollTop:null; chips.innerHTML=''; var fl=[];
+function filtrosCtx(){   // [chave, nome, contagem] dos filtros, na pauta em S
+  var fl=[];
   var ps=procsList(), rel=isRelator();
   [['todos','Todos',ps.length],
    ['destaque',rel?'Aguardando resposta':'Com destaque',ps.filter(rel?semDecisao:comDestaque).length]]
@@ -2323,13 +2372,26 @@ function refreshSide(){
   // Sustentação oral, Embargos de Declaração e Recebido da Sessão Virtual logo abaixo de "Todos"
   var topo=['sustentacao','embargos','recvirtual'].map(function(k){ return fl.find(function(c){ return c[0]===k; }); }).filter(Boolean);
   fl=fl.filter(function(c){ return topo.indexOf(c)<0; }); fl.splice(1,0,topo[0],topo[1],topo[2]); fl=fl.filter(Boolean);
-  var atual=fl.find(function(c){return c[0]===S.filter;})||fl[0];
-  var tog=h('button',{type:'button',class:'ftog'+(S.filtersOpen?' open':''),'aria-expanded':String(!!S.filtersOpen),onclick:function(){ S.filtersOpen=!S.filtersOpen; refreshSide(); }},
+  return fl;
+}
+function refreshSide(){
+  var chips=$('#chips'); if(!chips) return; var flOld=chips.querySelector('.flist'), flScroll=flOld?flOld.scrollTop:null; chips.innerHTML='';
+  var fl=filtrosCtx();
+  if(modoPeriodo()){   // soma das pautas do período; filtros que só existem nas outras pautas entram no fim
+    var cur=S.cur;
+    pautasPeriodo().forEach(function(x){ if(x.id===cur||!S.perCtx[x.id]) return;
+      comCtx(x.id,function(){ filtrosCtx().forEach(function(c){
+        var k=fl.find(function(y){ return y[1]===c[1]; });
+        if(k) k[2]+=c[2]; else { var iRet=fl.findIndex(function(y){ return y[0]==='retirados'; }); var novo=[c[0],c[1],c[2]]; if(iRet>=0) fl.splice(iRet,0,novo); else fl.push(novo); } }); }); });
+  }
+  var lbl=lblAtivo(), atual=(lbl&&fl.find(function(c){return c[0]===S.filter&&c[1]===lbl;}))||fl.find(function(c){return c[0]===S.filter;})||fl[0];
+  if(atual[0]!==S.filter||lbl!==atual[1]){ S.filter=atual[0]; S.filterLbl=atual[1]; S.filterLblK=atual[0]; }
+  var tog=h('button',{type:'button',class:'ftog'+(S.filtersOpen?' open':''),'aria-expanded':String(!!S.filtersOpen),onclick:function(){ S.filtersOpen=!S.filtersOpen; refreshSide(); if(S.filtersOpen&&modoPeriodo()) loadPeriodo(); }},
     h('span',{class:'flbl',text:'Filtro:'}),h('b',{text:atual[1]}),h('span',{class:'mono',text:String(atual[2])}),h('span',{class:'fchev','aria-hidden':'true',text:'▸'}));
   var fwrap=h('div',{class:'fwrap'},tog); chips.append(fwrap);
   if(S.filtersOpen){
     var flEl=h('div',{class:'flist',role:'listbox','aria-label':'Filtros'},fl.map(function(c){
-      return h('button',{type:'button',role:'option','aria-selected':String(S.filter===c[0]),class:'fopt'+(S.filter===c[0]?' on':''),onclick:function(){ S.filter=c[0]; S.filtersOpen=false; refreshSide(); }},h('span',{text:c[1]}),h('span',{class:'mono',text:String(c[2])})); }));
+      return h('button',{type:'button',role:'option','aria-selected':String(c===atual),class:'fopt'+(c===atual?' on':''),onclick:function(){ S.filter=c[0]; S.filterLbl=c[1]; S.filterLblK=c[0]; S.filtersOpen=false; refreshSide(); }},h('span',{text:c[1]}),h('span',{class:'mono',text:String(c[2])})); }));
     fwrap.append(flEl);
     // mantém a posição da rolagem quando a lista é redesenhada; ao abrir, mostra o filtro selecionado
     if(flScroll!=null) flEl.scrollTop=flScroll;
@@ -2387,7 +2449,8 @@ function renderList(){
   var term=S.q?fold(S.q).trim().split(/\s+/)[0]:'';
   items.forEach(function(it){
     var p=it.p, m=it.m, other=p._pauta!==undefined, pa=other&&S.pautas.find(function(x){return x.id===p._pauta;});
-    var flags=retirado(p)?h('span',{class:'flags'},h('span',{class:'pill ret',text:'Retirado de pauta',title:retiradaResumo(p.retirada)}),
+    var ctxId=other&&modoPeriodo()&&S.perCtx[p._pauta]?p._pauta:null;
+    var flags=comCtx(ctxId,function(){ var other=ctxId?false:p._pauta!==undefined; return retirado(p)?h('span',{class:'flags'},h('span',{class:'pill ret',text:'Retirado de pauta',title:retiradaResumo(p.retirada)}),
       other?null:destOf(p.id).map(function(d){ var g=gabById(d.gab); return h('span',{class:'pill '+sitCls(d.situacao),text:g?g.sigla:'?',title:(g?g.nome:'')+' · '+sitLabel(d.situacao)}); })):h('span',{class:'flags'},
       !other&&Rasc.minhos(p.id).length?h('span',{class:'pill rasc',text:'Rascunho',title:'Há rascunho do seu gabinete ainda não publicado'}):null,
       marcasDe(p).map(function(x){ return h('span',{class:'pill marca',text:x[2],title:x[1]}); }),
@@ -2396,7 +2459,7 @@ function renderList(){
       !other&&!isRelator()&&!retirado(p)&&novosApos(p.id,S.me.gab).length?h('span',{class:'pill rev',text:'Novo destaque após nossa análise',title:'O outro gabinete publicou um destaque depois da sua marcação "sem destaque"'}):null,
       !other&&!isRelator()&&alteradoApos(p.id,S.me.gab)?h('span',{class:'pill rev',text:'Alterado após análise',title:'O gabinete relator alterou este processo depois da análise do seu gabinete'}):(!other&&edited(p)?h('span',{class:'pill ed',text:'Alterado',title:'Difere do arquivo enviado'}):null),
       other?null:outrosGabs().filter(function(g){ var a=analiseDe(p.id,g.id); return (a==='sem'||a==='acordo'); }).map(function(g){ var a=analiseDe(p.id,g.id); var at=a==='acordo'&&acordoTipo(p.id,g.id); return h('span',{class:'pill semd',text:g.sigla+(a==='acordo'?(at==='resposta'?' de acordo c/ resposta':' de acordo c/ destaque'):' ✓'),title:g.nome+(a==='acordo'?(at==='resposta'?' · de acordo com a resposta':' · de acordo com o destaque'):' · analisado, sem destaque')}); }),
-      other?null:destOf(p.id).map(function(d){ var g=gabById(d.gab); return h('span',{class:'pill '+sitCls(d.situacao),text:g?g.sigla:'?',title:(g?g.nome:'')+' · '+sitLabel(d.situacao)+(d.autorNome?' · '+d.autorNome:'')}); }));
+      other?null:destOf(p.id).map(function(d){ var g=gabById(d.gab); return h('span',{class:'pill '+sitCls(d.situacao),text:g?g.sigla:'?',title:(g?g.nome:'')+' · '+sitLabel(d.situacao)+(d.autorNome?' · '+d.autorNome:'')}); })); });
     var selOk=S.selMode&&!other&&!retirado(p), marcado=selOk&&!!S.selSet[p.id];
     var el=h('div',{class:'li'+(p.id===S.sel&&!other?' on':'')+(marcado?' picked':''),role:'option',tabindex:'0','aria-selected':p.id===S.sel&&!other?'true':'false','data-id':p.id},
       selOk?h('input',{type:'checkbox',class:'lisel',checked:marcado?true:null,'aria-label':'Selecionar '+p.numero,tabindex:'-1'}):null,
