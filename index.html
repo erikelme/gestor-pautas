@@ -1140,18 +1140,18 @@ var C=PautaCore;
 
 /* ───────── turmas e gabinetes (mantenha igual às funções gabsTurma/perfisTurma do firestore.rules) ───────── */
 var TURMAS=[
-  {id:'t6',nome:'6ª Turma',curto:'6ª',sec:'sec6',gabs:[{id:'gab117',num:'117',nome:'Gab 117 - Des. FREDERICO DANTAS',curto:'Des. Frederico Dantas',sigla:'FD'},
+  {id:'t8',nome:'8ª Turma (antiga)',curto:'8ª antiga',sec:'sec8',gabs:[{id:'gab25',num:'25',nome:'Gab 25 - Des. IVAN LIRA',curto:'Des. Ivan Lira',sigla:'IL'},
+    {id:'gab26',num:'26',nome:'Gab 26 - Des. MAGNUS DELGADO',curto:'Des. Magnus Delgado',sigla:'MD'},
+    {id:'gab27',num:'27',nome:'Gab 27 - Desa. ISABELLE MARNE (Convocada)',curto:'Desa. Isabelle Marne',sigla:'IM'}]},
+  {id:'t6',nome:'6ª Turma (esp.)',curto:'6ª esp.',sec:'sec6',gabs:[{id:'gab117',num:'117',nome:'Gab 117 - Des. FREDERICO DANTAS',curto:'Des. Frederico Dantas',sigla:'FD'},
     {id:'gab124',num:'124',nome:'Gab 124 - Des. IVAN LIRA',curto:'Des. Ivan Lira',sigla:'IL'},
     {id:'gab125',num:'125',nome:'Gab 125 - Des. MAGNUS DELGADO',curto:'Des. Magnus Delgado',sigla:'MD'}]},
-  {id:'t7',nome:'7ª Turma',curto:'7ª',sec:'sec7',gabs:[{id:'gab110',num:'110',nome:'Gab 110 - Des. ÉLIO WANDERLEY DE SIQUEIRA FILHO',curto:'Des. Élio Wanderley',sigla:'EW'},
+  {id:'t7',nome:'7ª Turma (esp.)',curto:'7ª esp.',sec:'sec7',gabs:[{id:'gab110',num:'110',nome:'Gab 110 - Des. ÉLIO WANDERLEY DE SIQUEIRA FILHO',curto:'Des. Élio Wanderley',sigla:'EW'},
     {id:'gab126',num:'126',nome:'Gab 126 - Desa. ISABELLE MARNE',curto:'Desa. Isabelle Marne',sigla:'IM'},
-    {id:'gab127',num:'127',nome:'Gab 127 - Des. BRUNO TEIXEIRA DE PAIVA',curto:'Des. Bruno Teixeira',sigla:'BT'}]},
-  {id:'t8',nome:'8ª Turma',curto:'8ª',sec:'sec8',gabs:[{id:'gab25',num:'25',nome:'Gab 25 - Des. IVAN LIRA',curto:'Des. Ivan Lira',sigla:'IL'},
-    {id:'gab26',num:'26',nome:'Gab 26 - Des. MAGNUS DELGADO',curto:'Des. Magnus Delgado',sigla:'MD'},
-    {id:'gab27',num:'27',nome:'Gab 27 - Desa. ISABELLE MARNE (Convocada)',curto:'Desa. Isabelle Marne',sigla:'IM'}]}];
+    {id:'gab127',num:'127',nome:'Gab 127 - Des. BRUNO TEIXEIRA DE PAIVA',curto:'Des. Bruno Teixeira',sigla:'BT'}]}];
 TURMAS.forEach(function(t){ t.gabs.forEach(function(g){ g.turma=t.id; }); });
 var TODOS_GABS=[].concat.apply([],TURMAS.map(function(t){ return t.gabs; }));
-var GABS=TURMAS[2].gabs;   // gabinetes da turma em uso (trocado por setTurma)
+var GABS=TURMAS[0].gabs;   // gabinetes da turma em uso (trocado por setTurma)
 function turmaById(id){ return TURMAS.find(function(t){ return t.id===id; })||null; }
 function ehSecId(p){ return p==='secretaria'||/^sec\d+$/.test(p||''); }
 function turmaDoPerfil(p){ if(p==='secretaria') return 't8'; if(ehSecId(p)) return 't'+p.slice(3); var g=TODOS_GABS.find(function(x){ return x.id===p; }); return g?g.turma:''; }
@@ -1406,7 +1406,7 @@ function perfisEditor(atual){
 function inp(label,attrs){ var id='a_'+attrs.name; return h('div',{class:'f'},h('label',{for:id,text:label}),h('input',Object.assign({id:id},attrs))); }
 function loginView(){
   var err=h('div',{class:'err',role:'alert'});
-  var box=h('div',{class:'auth-box'},brandH1('Gestor de Pautas'),h('p',{text:'TRF5 · 6ª, 7ª e 8ª Turmas'}));
+  var box=h('div',{class:'auth-box'},brandH1('Gestor de Pautas'),h('p',{text:'TRF5 · 8ª Turma (antiga) · 6ª e 7ª Turmas (esp.)'}));
   var f=h('form',{novalidate:true},inp('E-mail',{name:'email',type:'email',autocomplete:'username',required:true}),inp('Senha',{name:'senha',type:'password',autocomplete:'current-password',required:true}),err,
     h('button',{class:'btn primary',type:'submit',text:'Entrar'}),
     h('button',{class:'link',type:'button',text:'Esqueci minha senha / primeiro acesso',onclick:async function(){
