@@ -547,7 +547,7 @@ function parseHeader(nodes){
     if(!meta.orgao&&/(turma|gab|plen|se[çc][ãa]o)/i.test(l)){ meta.orgao=l; return; }
     if(!meta.titulo&&/rela[çc][ãa]o|pauta/i.test(l)){ meta.titulo=l; return; }
   });
-  var mr=/(?:Gab(?:inete)?\.?\s*\d+\s*-\s*)(.+)$/i.exec(meta.orgao);
+  var mr=/(?:Gab(?:inete)?\.?\s*\d+\s*(?:\([^)]*\)\s*)?-\s*)(.+)$/i.exec(meta.orgao);
   meta.relator=mr?mr[1].trim():'';
   if(!meta.dataSessao){ var md=/(\d{2}\/\d{2}\/\d{4})/.exec(lines.join(' ')); if(md) meta.dataSessao=md[1]; }
   return meta;
@@ -1165,6 +1165,23 @@ var CODES={'APELAÇÃO CÍVEL':'198','REMESSA NECESSÁRIA CÍVEL':'199','AGRAVO 
 function gabById(id){ if(ehSecId(id)){ var t=turmaById(turmaDoPerfil(id)); return {id:id,num:'',sigla:'Secretaria',nome:'Secretaria'+(t?' da '+t.nome:''),curto:'Secretaria',turma:t?t.id:''}; } return TODOS_GABS.find(function(g){return g.id===id;})||null; }
 function isSec(){ return !!(S.me&&ehSecId(S.me.gab)); }
 function gabFromText(t){ var m=/Gab(?:inete)?\.?\s*(\d+)/i.exec(t||''); var g=m&&TODOS_GABS.find(function(x){return x.num===m[1];}); return g?g.id:''; }
+/* turma e gabinete a partir do cabeçalho da pauta.
+   1) a turma vem do texto "Xª Turma" (ou "sexta/sétima/oitava turma");
+   2) o gabinete vem do nome do desembargador, dentro dessa turma; se não achar, do número, se ele for dessa turma;
+   3) sem "Xª Turma" no cabeçalho, vale o número do gabinete (pautas antigas).
+   turma 'x' = o cabeçalho cita uma turma que não está no Gestor. */
+function semAcento(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase(); }
+function chaveNome(g){ return semAcento(g.nome.replace(/^Gab\s*\d+\s*-\s*/i,'').replace(/^DESA?\.\s*/i,'').replace(/\(.*?\)/g,'')).trim().split(/\s+/).slice(0,2).join(' '); }
+function turmaGabDoCabecalho(t){
+  var tx=semAcento(t), mt=/(\d{1,2})\s*[ªA°º]?\s*TURMA/.exec(tx), n=mt?mt[1]:'';
+  if(!n){ var ext={SEXTA:'6',SETIMA:'7',OITAVA:'8'}; var me=/\b(SEXTA|SETIMA|OITAVA|PRIMEIRA|SEGUNDA|TERCEIRA|QUARTA|QUINTA)\s+TURMA/.exec(tx); if(me) n=ext[me[1]]||'?'; }
+  var mn=/GAB(?:INETE)?\.?\s*(\d+)/.exec(tx), num=mn?mn[1]:'';
+  if(!n){ var g0=num&&TODOS_GABS.find(function(x){return x.num===num;}); return {turma:g0?g0.turma:'',gab:g0?g0.id:'',turmaTexto:''}; }
+  var tObj=turmaById('t'+n);
+  if(!tObj) return {turma:'x',gab:'',turmaTexto:(n==='?'?'':n+'ª ')+'Turma'};
+  var g=tObj.gabs.find(function(x){ return tx.indexOf(chaveNome(x))>=0; })||(num&&tObj.gabs.find(function(x){return x.num===num;}));
+  return {turma:tObj.id,gab:g?g.id:'',turmaTexto:tObj.nome};
+}
 function sitLabel(s){ return (SIT.find(function(x){return x[0]===s;})||SIT[0])[1]; }
 
 var S={me:null,pautas:[],cur:null,procs:{},dest:{},obs:{},sel:null,q:'',scope:'pauta',filter:'todos',others:{},unsub:[],dirty:{}};
@@ -1673,11 +1690,12 @@ async function importFile(file){
     if(isPdf){ toast('Lendo o PDF…'); var lib=await loadPdfJs(); pdfBuf=buf; buf=await C.pdfToDocx(buf,lib); }
     else if(await C.isGabDocx(buf)){ gabDoc=true; pdfBuf=buf; buf=await C.gabDocxToDocx(buf); }
     var r=await C.extract(buf);
-    var gabId=gabFromText(r.meta.orgao), gab=gabId||S.me.gab, turma=gabId?turmaDoPerfil(gabId):S.turma, tObj=turmaById(turma);
+    var tg=turmaGabDoCabecalho(r.meta.orgao), gabId=tg.gab, turma=tg.turma||S.turma, gab=gabId||S.me.gab, tObj=turmaById(turma);
+    if(turma==='x'){ toast('Esta pauta é da '+tg.turmaTexto+', que não está no Gestor de Pautas.',true); return; }
     var meuNaTurma=S.me.perfis.find(function(p){ return turmaDoPerfil(p)===turma&&!ehSecId(p); });
     if(!meuNaTurma){ toast('Esta pauta é da '+(tObj?tObj.nome:'turma não identificada')+', e você não tem perfil de gabinete nessa turma.',true); return; }
     if(turma!==S.turma) await trocarTurma(turma);
-    if(!gabId) gab=S.me.gab;
+    if(!gabId) gab=meuNaTurma;
     var dup=S.pautas.find(function(x){ return x.gabinete===gab&&x.meta.dataSessao===r.meta.dataSessao&&x.meta.tipoSessao===r.meta.tipoSessao; });
     if(dup){ toast('Esta pauta já está no sistema (enviada por '+(dup.criadoPorNome||'outro usuário')+'). Abrindo a existente.'); openPauta(dup.id); return; }
     var ref=db.collection('pautas').doc();
