@@ -2245,7 +2245,10 @@ function antBlock(x){
 function abrirAnterior(x,procId){ openPauta(x.pa?x.pa.id:x.id); var iv=setInterval(function(){ if(S.procs[procId]){ clearInterval(iv); select(procId); } },150); setTimeout(function(){clearInterval(iv);},6000); }
 function filtered(){
   var base=S.filter==='retirados'?procsRetirados():S.filter==='todos'&&S.q?procsAll():procsList();
-  if(S.scope==='todas') S.pautas.forEach(function(pa){ if(pa.id!==S.cur&&S.others[pa.id]) base=base.concat(S.others[pa.id]); });
+  if(S.scope==='todas'||S.scope==='periodo'){ var pc=curPauta();
+    S.pautas.forEach(function(pa){ if(pa.id===S.cur||!S.others[pa.id]) return;
+      if(S.scope==='periodo'&&!(pc&&pc.meta&&pa.meta&&pa.meta.dataSessao===pc.meta.dataSessao&&(pa.meta.tipoSessao||'')===(pc.meta.tipoSessao||''))) return;   // mesma sessão (mesmo critério de "Todas as pautas do período")
+      base=base.concat(S.others[pa.id]); }); }
   var out=[];
   base.forEach(function(p){
     var mine=p._pauta===undefined;
@@ -2283,6 +2286,7 @@ function renderSide(){
   inp.addEventListener('input',function(){ S.q=inp.value; renderList(); });
   var seg=h('div',{class:'seg',role:'group','aria-label':'Onde pesquisar'},
     h('button',{type:'button',class:S.scope==='pauta'?'on':'',onclick:function(){S.scope='pauta';renderSide();$('#q').focus();},text:'Esta pauta'}),
+    h('button',{type:'button',class:S.scope==='periodo'?'on':'',title:'Pautas da mesma sessão'+(curPauta()&&periodo(curPauta().meta,true)?' ('+periodo(curPauta().meta,true)+')':'')+', de todos os gabinetes da turma',onclick:async function(){S.scope='periodo';await loadOthers();renderSide();$('#q').focus();},text:'Pautas do período'}),
     h('button',{type:'button',class:S.scope==='todas'?'on':'',onclick:async function(){S.scope='todas';await loadOthers();renderSide();$('#q').focus();},text:'Todas as pautas'}));
   side.append(h('div',{class:'search'},h('label',{class:'vh',for:'q',text:'Pesquisar processos'}),h('div',{class:'sbox'},ico('search'),inp),seg,h('div',{class:'chips',id:'chips'})),
     h('div',{class:'list',id:'list',role:'listbox','aria-label':'Processos'}),
