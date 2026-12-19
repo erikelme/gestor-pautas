@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Gestor de Pautas · 8ª Turma</title>
+<title>Gestor de Pautas · TRF5</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <style>
@@ -192,6 +192,17 @@ body.dragging .drop-over{display:flex}
 .auth-box p{margin:0;color:var(--muted);font-size:13px}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
 .auth-note{font-size:12px;color:var(--muted);text-align:center}
+.tsel{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none}
+.tsel .tbtn{border:0;background:var(--panel);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;cursor:pointer;border-right:1px solid var(--line)}
+.tsel .tbtn:last-child{border-right:0}
+.tsel .tbtn.on{background:var(--accent);color:var(--accent-ink)}
+.pfed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pfed label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.pfed select{height:32px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;padding:0 6px;min-width:0}
+.adm .urow-ed{grid-column:1/-1;padding:4px 0 6px}
+.adm .pfcel{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:12px;min-width:0}
+.adm .pfres{color:var(--ink)}
+@media (max-width:700px){.pfed{grid-template-columns:minmax(0,1fr)}}
 .adm-ov{position:fixed;inset:0;z-index:80;background:rgba(10,18,16,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
 .adm{width:100%;max-width:820px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.25);display:flex;flex-direction:column}
 .adm>header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
@@ -209,7 +220,8 @@ body.dragging .drop-over{display:flex}
 .adm .urow.bloq{opacity:.6}
 .adm .tag{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--sunk);color:var(--muted);margin-left:6px}
 .adm .msg{font-size:12.5px;margin-top:8px}
-.adm .urow.c5{grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) 120px 200px 140px}
+.adm .urow.c5{grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) 120px minmax(0,1.3fr) 120px}
+.adm .urow.ped{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto}
 .adm .ult{font-size:12px;color:var(--muted)}
 .adm .acc{display:grid;grid-template-columns:130px minmax(0,1.3fr) 90px minmax(0,1fr) 140px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line2);font-size:12.5px}
 .adm .acc:first-child{border-top:0}
@@ -395,6 +407,7 @@ body.perfil-sec #up{display:none}
       <button class="btn" id="dst" type="button" hidden title="Tabela de destaques: só os destacados ou geral, sem a ementa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>Destaques (.docx)</button>
       <button class="btn" id="vpdf" type="button" hidden title="Abrir o PDF enviado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>Ver PDF original</button>
       <button class="btn primary" id="dl" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg><span>Baixar pauta (.docx)</span></button>
+      <span class="tsel" id="turmaSel" hidden></span>
       <span class="who-chip" id="who"></span>
       <button class="btn sm ghost" id="admBtn" type="button" hidden title="Cadastrar, alterar e bloquear usuários">Usuários</button><button class="btn sm ghost" id="logout" type="button">Sair</button>
     </div>
@@ -1125,17 +1138,33 @@ return {isGabDocx:isGabDocx,gabDocxToDocx:gabDocxToDocx,pdfToDocx:pdfToDocx,diff
 var $=function(s,r){return (r||document).querySelector(s);};
 var C=PautaCore;
 
-/* ───────── gabinetes da 8ª Turma ───────── */
-var GABS=[{id:'gab25',num:'25',nome:'Gab 25 - Des. IVAN LIRA',curto:'Des. Ivan Lira',sigla:'IL'},
-  {id:'gab26',num:'26',nome:'Gab 26 - Des. MAGNUS DELGADO',curto:'Des. Magnus Delgado',sigla:'MD'},
-  {id:'gab27',num:'27',nome:'Gab 27 - Desa. ISABELLE MARNE (Convocada)',curto:'Desa. Isabelle Marne',sigla:'IM'}];
+/* ───────── turmas e gabinetes (mantenha igual às funções gabsTurma/perfisTurma do firestore.rules) ───────── */
+var TURMAS=[
+  {id:'t6',nome:'6ª Turma',curto:'6ª',sec:'sec6',gabs:[{id:'gab117',num:'117',nome:'Gab 117 - Des. FREDERICO DANTAS',curto:'Des. Frederico Dantas',sigla:'FD'},
+    {id:'gab124',num:'124',nome:'Gab 124 - Des. IVAN LIRA',curto:'Des. Ivan Lira',sigla:'IL'},
+    {id:'gab125',num:'125',nome:'Gab 125 - Des. MAGNUS DELGADO',curto:'Des. Magnus Delgado',sigla:'MD'}]},
+  {id:'t7',nome:'7ª Turma',curto:'7ª',sec:'sec7',gabs:[{id:'gab110',num:'110',nome:'Gab 110 - Des. ÉLIO WANDERLEY DE SIQUEIRA FILHO',curto:'Des. Élio Wanderley',sigla:'EW'},
+    {id:'gab126',num:'126',nome:'Gab 126 - Desa. ISABELLE MARNE',curto:'Desa. Isabelle Marne',sigla:'IM'},
+    {id:'gab127',num:'127',nome:'Gab 127 - Des. BRUNO TEIXEIRA DE PAIVA',curto:'Des. Bruno Teixeira',sigla:'BT'}]},
+  {id:'t8',nome:'8ª Turma',curto:'8ª',sec:'sec8',gabs:[{id:'gab25',num:'25',nome:'Gab 25 - Des. IVAN LIRA',curto:'Des. Ivan Lira',sigla:'IL'},
+    {id:'gab26',num:'26',nome:'Gab 26 - Des. MAGNUS DELGADO',curto:'Des. Magnus Delgado',sigla:'MD'},
+    {id:'gab27',num:'27',nome:'Gab 27 - Desa. ISABELLE MARNE (Convocada)',curto:'Desa. Isabelle Marne',sigla:'IM'}]}];
+TURMAS.forEach(function(t){ t.gabs.forEach(function(g){ g.turma=t.id; }); });
+var TODOS_GABS=[].concat.apply([],TURMAS.map(function(t){ return t.gabs; }));
+var GABS=TURMAS[2].gabs;   // gabinetes da turma em uso (trocado por setTurma)
+function turmaById(id){ return TURMAS.find(function(t){ return t.id===id; })||null; }
+function ehSecId(p){ return p==='secretaria'||/^sec\d+$/.test(p||''); }
+function turmaDoPerfil(p){ if(p==='secretaria') return 't8'; if(ehSecId(p)) return 't'+p.slice(3); var g=TODOS_GABS.find(function(x){ return x.id===p; }); return g?g.turma:''; }
+function turmaDaPauta(x){ return (x&&x.turma)||turmaDoPerfil(x&&x.gabinete)||'t8'; }
+function perfisDe(d){ var p=Array.isArray(d&&d.perfis)&&d.perfis.length?d.perfis:(d&&d.gabinete?[d.gabinete]:[]); return p.filter(function(x){ return !!turmaDoPerfil(x); }); }
+function perfilNome(p){ var t=turmaById(turmaDoPerfil(p)); if(!t) return p; if(ehSecId(p)) return 'Secretaria da '+t.nome; var g=gabById(p); return 'Gab '+g.num+' ('+g.sigla+') · '+t.nome; }
+function perfisResumo(ps){ return (ps||[]).map(function(p){ var t=turmaById(turmaDoPerfil(p)); if(!t) return p; if(ehSecId(p)) return t.curto+': Secretaria'; var g=gabById(p); return t.curto+': Gab '+g.num+' ('+g.sigla+')'; }).join(' · ')||'sem perfil'; }
 var SIT=[['destacado','Destacado'],['acatado','Destaque acolhido'],['parcial','Destaque parcialmente acolhido'],['nao_acatado','Destaque não acolhido']];
 function sitCls(s){ return s==='acatado'?'ok':s==='parcial'?'parc':s==='nao_acatado'?'no':'dst'; }
 var CODES={'APELAÇÃO CÍVEL':'198','REMESSA NECESSÁRIA CÍVEL':'199','AGRAVO DE INSTRUMENTO':'202','APELAÇÃO CRIMINAL':'417','APELAÇÃO / REMESSA NECESSÁRIA':'1728','EMBARGOS DE DECLARAÇÃO CÍVEL':'1689','AGRAVO INTERNO CÍVEL':'1208','MANDADO DE SEGURANÇA CÍVEL':'120'};
-var SEC={id:'secretaria',num:'',sigla:'Secretaria',nome:'Secretaria',curto:'Secretaria'};
-function gabById(id){ if(id==='secretaria') return SEC; return GABS.find(function(g){return g.id===id;})||null; }
-function isSec(){ return !!(S.me&&S.me.gab==='secretaria'); }
-function gabFromText(t){ var m=/Gab(?:inete)?\.?\s*(\d+)/i.exec(t||''); var g=m&&GABS.find(function(x){return x.num===m[1];}); return g?g.id:''; }
+function gabById(id){ if(ehSecId(id)){ var t=turmaById(turmaDoPerfil(id)); return {id:id,num:'',sigla:'Secretaria',nome:'Secretaria'+(t?' da '+t.nome:''),curto:'Secretaria',turma:t?t.id:''}; } return TODOS_GABS.find(function(g){return g.id===id;})||null; }
+function isSec(){ return !!(S.me&&ehSecId(S.me.gab)); }
+function gabFromText(t){ var m=/Gab(?:inete)?\.?\s*(\d+)/i.exec(t||''); var g=m&&TODOS_GABS.find(function(x){return x.num===m[1];}); return g?g.id:''; }
 function sitLabel(s){ return (SIT.find(function(x){return x[0]===s;})||SIT[0])[1]; }
 
 var S={me:null,pautas:[],cur:null,procs:{},dest:{},obs:{},sel:null,q:'',scope:'pauta',filter:'todos',others:{},unsub:[],dirty:{}};
@@ -1365,15 +1394,19 @@ function pautaLabel(x){ var g=gabById(x.gabinete); return (periodo(x.meta,true)|
 function configOk(){ return FIREBASE_CONFIG&&FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.apiKey!=='COLE_AQUI'; }
 function showAuth(node){ $('#appView').hidden=true; var v=$('#authView'); v.hidden=false; v.innerHTML=''; v.append(node); }
 function brandH1(t){ return h('h1',null,ico('scale'),t); }
-function gabRadios(name){
-  return h('div',{class:'gabpick',role:'radiogroup','aria-label':'Gabinete'},GABS.map(function(g,i){
-    return h('label',null,h('input',{type:'radio',name:name,value:g.id,required:i===0?true:null}),h('span',null,h('b',{text:g.sigla+' · '}),g.nome.replace(' (Convocada)',' (convocada)')));
-  }).concat([h('label',null,h('input',{type:'radio',name:name,value:'secretaria'}),h('span',null,h('b',{text:'Secretaria · '}),'consulta, marcações e downloads'))]));
+/* escolha de perfis: no máximo um por turma (um gabinete ou a Secretaria) */
+function perfisEditor(atual){
+  var sels=TURMAS.map(function(t){ var cur=(atual||[]).find(function(p){ return turmaDoPerfil(p)===t.id; })||'';
+    if(cur==='secretaria') cur='sec8';
+    var sel=h('select',{'aria-label':'Perfil na '+t.nome},[h('option',{value:'',text:'—'})].concat(t.gabs.map(function(g){ return h('option',{value:g.id,text:'Gab '+g.num+' · '+g.curto}); }),[h('option',{value:t.sec,text:'Secretaria'})]));
+    sel.value=cur; return {t:t,sel:sel}; });
+  var el=h('div',{class:'pfed'},sels.map(function(x){ return h('label',null,h('span',{text:x.t.nome}),x.sel); }));
+  return {el:el,get:function(){ return sels.map(function(x){ return x.sel.value; }).filter(Boolean); }};
 }
 function inp(label,attrs){ var id='a_'+attrs.name; return h('div',{class:'f'},h('label',{for:id,text:label}),h('input',Object.assign({id:id},attrs))); }
 function loginView(){
   var err=h('div',{class:'err',role:'alert'});
-  var box=h('div',{class:'auth-box'},brandH1('Gestor de Pautas'),h('p',{text:'8ª Turma do TRF5 · Gabinetes 25, 26 e 27'}));
+  var box=h('div',{class:'auth-box'},brandH1('Gestor de Pautas'),h('p',{text:'TRF5 · 6ª, 7ª e 8ª Turmas'}));
   var f=h('form',{novalidate:true},inp('E-mail',{name:'email',type:'email',autocomplete:'username',required:true}),inp('Senha',{name:'senha',type:'password',autocomplete:'current-password',required:true}),err,
     h('button',{class:'btn primary',type:'submit',text:'Entrar'}),
     h('button',{class:'link',type:'button',text:'Esqueci minha senha / primeiro acesso',onclick:async function(){
@@ -1404,15 +1437,15 @@ async function semAcessoView(user){
   return box;
 }
 function profileView(user){
-  var err=h('div',{class:'err',role:'alert'}), g=gabRadios('gab');
-  var f=h('form',null,inp('Nome',{name:'nome',required:true,value:user.displayName||''}),h('div',{class:'f'},h('span',{style:'font-size:12px;font-weight:600;color:var(--muted)',text:'Gabinete'}),g),err,h('button',{class:'btn primary',type:'submit',text:'Concluir cadastro'}));
-  f.addEventListener('submit',async function(e){ e.preventDefault(); var gab=(f.querySelector('input[name=gab]:checked')||{}).value;
-    if(f.nome.value.trim().length<2||!gab){ err.textContent='Informe nome e gabinete.'; return; }
-    try{ await createProfile(user,f.nome.value.trim(),gab); start(user); }catch(x){ err.textContent=errMsg(x); } });
+  var err=h('div',{class:'err',role:'alert'}), pe=perfisEditor([]);
+  var f=h('form',null,inp('Nome',{name:'nome',required:true,value:user.displayName||''}),h('div',{class:'f'},h('span',{style:'font-size:12px;font-weight:600;color:var(--muted)',text:'Perfis (um por turma)'}),pe.el),err,h('button',{class:'btn primary',type:'submit',text:'Concluir cadastro'}));
+  f.addEventListener('submit',async function(e){ e.preventDefault(); var ps=pe.get();
+    if(f.nome.value.trim().length<2||!ps.length){ err.textContent='Informe o nome e ao menos um perfil.'; return; }
+    try{ await createProfile(user,f.nome.value.trim(),ps); start(user); }catch(x){ err.textContent=errMsg(x); } });
   return h('div',{class:'auth-box'},brandH1('Cadastro do administrador'),h('p',{text:'Informe seu nome e o seu perfil de uso. Depois você cadastra os demais usuários em “Usuários”.'}),f,h('button',{class:'link',type:'button',text:'Sair',onclick:function(){auth.signOut();}}));
 }
-async function createProfile(user,nome,gab){
-  await db.doc('usuarios/'+user.uid).set({nome:nome,email:user.email||'',gabinete:gab,criadoEm:now()});
+async function createProfile(user,nome,perfis){
+  await db.doc('usuarios/'+user.uid).set({nome:nome,email:user.email||'',perfis:perfis,gabinete:perfis[0],criadoEm:now()});
   try{ await user.updateProfile({displayName:nome}); }catch(e){}
 }
 async function onUser(user){
@@ -1431,29 +1464,47 @@ async function onUser(user){
 }
 async function start(user){
   var snap=await db.doc('usuarios/'+user.uid).get(); var d=snap.data();
-  S.me={uid:user.uid,nome:d.nome,gab:d.gabinete,email:d.email};
-  var g=gabById(S.me.gab);
+  var perfis=perfisDe(d);
+  S.me={uid:user.uid,nome:d.nome,perfis:perfis,gab:perfis[0]||'',email:d.email};
+  S.turmas=TURMAS.filter(function(t){ return perfis.some(function(p){ return turmaDoPerfil(p)===t.id; }); }).map(function(t){ return t.id; });
+  var tg=null; try{ tg=localStorage.getItem('gp:turma:'+user.uid); }catch(e){}
   $('#authView').hidden=true; $('#appView').hidden=false;
-  var who=$('#who'); who.innerHTML=''; who.append(h('span',{class:'sig',text:S.me.gab==='secretaria'?'SEC':(g?g.sigla:'?')}),h('span',{text:S.me.nome+' · '+(S.me.gab==='secretaria'?'Secretaria':'Gab '+(g?g.num:'?'))}));
-  document.body.classList.toggle('perfil-sec',S.me.gab==='secretaria');
   $('#admBtn').hidden=!ehAdmin(user);
-  registrarAcesso(user,'entrada',S.me.gab,S.me.nome);
+  setTurma(S.turmas.indexOf(tg)>=0?tg:S.turmas[0],true);
+  registrarAcesso(user,'entrada',perfis.join(','),S.me.nome);
   listenPautas();
+}
+/* troca de turma: muda os gabinetes, o perfil em uso e as pautas visíveis */
+function setTurma(t,inicio){
+  if(!turmaById(t)) t='t8';
+  S.turma=t; GABS=turmaById(t).gabs; montaMarcas();
+  var p=S.me.perfis.filter(function(x){ return turmaDoPerfil(x)===t; });
+  S.me.gab=p.find(function(x){ return !ehSecId(x); })||p[0]||'';
+  try{ localStorage.setItem('gp:turma:'+S.me.uid,t); }catch(e){}
+  var g=gabById(S.me.gab), who=$('#who'); who.innerHTML='';
+  who.append(h('span',{class:'sig',text:isSec()?'SEC':(g?g.sigla:'?')}),h('span',{text:S.me.nome+' · '+(isSec()?'Secretaria':'Gab '+(g?g.num:'?'))}));
+  document.body.classList.toggle('perfil-sec',isSec());
+  var ts=$('#turmaSel'); ts.innerHTML=''; ts.hidden=S.turmas.length<2;
+  S.turmas.forEach(function(id){ var tt=turmaById(id); ts.append(h('button',{type:'button',class:'tbtn'+(id===t?' on':''),'aria-pressed':String(id===t),title:'Ver as pautas da '+tt.nome,onclick:function(){ if(S.turma!==id) trocarTurma(id); }},tt.nome)); });
+  if(!inicio){ S.pautas=(S.pautasAll||[]).filter(function(x){ return turmaDaPauta(x)===S.turma; }); }
+}
+async function trocarTurma(t){
+  Hist.commitAll(); await Save.flush(); stopPautaListeners();
+  S.cur=null; S.sel=null; S.filter='todos'; S.q=''; S.verAntigas=false; S.others={};
+  setTurma(t); abrirPadrao();
 }
 $('#logout').addEventListener('click',async function(){ Hist.commitAll(); await Save.flush(); fecharAdm(); auth.signOut(); });
 
 /* ═════════ USUÁRIOS (só o administrador) ═════════ */
-var PERFIS=[['gab25','Gab 25 · Des. Ivan Lira'],['gab26','Gab 26 · Des. Magnus Delgado'],['gab27','Gab 27 · Desa. Isabelle Marne'],['secretaria','Secretaria']];
-function perfilSel(v){ var s=h('select',null,PERFIS.map(function(p){ return h('option',{value:p[0],text:p[1]}); })); if(v) s.value=v; return s; }
 var Adm={un:[]};
 function fecharAdm(){ Adm.un.forEach(function(u){ try{u();}catch(e){} }); Adm.un=[]; var o=$('#admOv'); if(o) o.remove(); }
 function senhaAleatoria(){ var a=new Uint32Array(4); crypto.getRandomValues(a); return Array.from(a).map(function(x){ return x.toString(36); }).join('')+'A9!'; }
-async function cadastrarUsuario(nome,email,perfil){
+async function cadastrarUsuario(nome,email,perfis){
   var app2=(firebase.apps||[]).find(function(a){ return a.name==='cadastro'; })||firebase.initializeApp(FIREBASE_CONFIG,'cadastro');
   var a2=app2.auth(); a2.languageCode='pt-BR';
   var cred=await a2.createUserWithEmailAndPassword(email,senhaAleatoria());
   try{
-    await db.doc('usuarios/'+cred.user.uid).set({nome:nome,email:email,gabinete:perfil,criadoEm:now(),criadoPor:S.me.uid});
+    await db.doc('usuarios/'+cred.user.uid).set({nome:nome,email:email,perfis:perfis,gabinete:perfis[0],criadoEm:now(),criadoPor:S.me.uid});
     try{ await cred.user.updateProfile({displayName:nome}); }catch(e){}
     await a2.sendPasswordResetEmail(email);
   } finally { try{ await a2.signOut(); }catch(e){} }
@@ -1472,28 +1523,30 @@ function abrirAdm(){
     return;
   }
   // novo usuário
-  var nome=h('input',{type:'text',placeholder:'Nome',autocomplete:'off'}), em=h('input',{type:'email',placeholder:'e-mail',autocomplete:'off'}), pf=perfilSel('gab25');
+  var nome=h('input',{type:'text',placeholder:'Nome',autocomplete:'off'}), em=h('input',{type:'email',placeholder:'e-mail',autocomplete:'off'}), pf=perfisEditor([]);
   var msg=h('div',{class:'msg'}), add=h('button',{class:'btn primary',type:'button',text:'Cadastrar'});
   add.addEventListener('click',async function(){
     var n=nome.value.trim(), e=em.value.trim().toLowerCase(); msg.className='msg';
     if(n.length<2){ msg.className='msg bad'; msg.textContent='Informe o nome.'; return; }
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){ msg.className='msg bad'; msg.textContent='E-mail inválido.'; return; }
+    if(!pf.get().length){ msg.className='msg bad'; msg.textContent='Escolha ao menos um perfil.'; return; }
     add.disabled=true; msg.textContent='Cadastrando…';
-    try{ await cadastrarUsuario(n,e,pf.value); msg.className='msg ok'; msg.textContent=n+' cadastrado(a). Foi enviado um e-mail para '+e+' criar a senha.'; nome.value=''; em.value=''; }
+    try{ await cadastrarUsuario(n,e,pf.get()); msg.className='msg ok'; msg.textContent=n+' cadastrado(a). Foi enviado um e-mail para '+e+' criar a senha.'; nome.value=''; em.value=''; pf.el.querySelectorAll('select').forEach(function(x){ x.value=''; }); }
     catch(x){ msg.className='msg bad'; msg.textContent=x&&x.code==='auth/email-already-in-use'?'Já existe uma conta com este e-mail. Peça para a pessoa entrar no sistema e pedir acesso: o pedido aparece aqui para você liberar.':errMsg(x); }
     finally{ add.disabled=false; }
   });
   body.append(h('section',null,h('h3',{text:'Cadastrar usuário'}),
-    h('div',{class:'row3'},h('div',null,h('label',{class:'l',text:'Nome'}),nome),h('div',null,h('label',{class:'l',text:'E-mail'}),em),h('div',null,h('label',{class:'l',text:'Perfil'}),pf),add),
+    h('div',{class:'row3'},h('div',null,h('label',{class:'l',text:'Nome'}),nome),h('div',null,h('label',{class:'l',text:'E-mail'}),em),add),
+    h('div',{style:'margin-top:8px'},h('label',{class:'l',text:'Perfis (um por turma; deixe “—” onde não atua)'}),pf.el),
     h('div',{class:'msg',style:'color:var(--muted)',text:'A pessoa recebe um e-mail para criar a própria senha. Você não vê nem define a senha de ninguém.'}),msg));
   // pedidos
   var pedSec=h('section',{hidden:true}), pedList=h('div',{class:'ulist'});
   pedSec.append(h('h3',{text:'Pedidos de acesso'}),pedList); body.append(pedSec);
   // usuários
-  var uList=h('div',{class:'ulist'}); body.append(h('section',null,h('h3',{text:'Usuários cadastrados'}),h('div',{class:'urow c5',style:'font-size:11.5px;color:var(--muted);font-weight:600;padding-top:0'},h('span',{text:'Nome'}),h('span',{text:'E-mail'}),h('span',{text:'Último acesso'}),h('span',{text:'Perfil'}),h('span')),uList));
+  var uList=h('div',{class:'ulist'}); body.append(h('section',null,h('h3',{text:'Usuários cadastrados'}),h('div',{class:'urow c5',style:'font-size:11.5px;color:var(--muted);font-weight:600;padding-top:0'},h('span',{text:'Nome'}),h('span',{text:'E-mail'}),h('span',{text:'Último acesso'}),h('span',{text:'Perfis'}),h('span')),uList));
   // registro de acessos
   var filtro=h('select',{'aria-label':'Filtrar registro de acessos'}), accList=h('div',{class:'acclist'}), accs=[];
-  var PNOME={gab25:'Gab 25',gab26:'Gab 26',gab27:'Gab 27',secretaria:'Secretaria'}, TIPO={bloqueado:'bloqueado',sem_acesso:'sem acesso liberado'};
+  var TIPO={bloqueado:'bloqueado',sem_acesso:'sem acesso liberado'};
   Adm.fillFiltro=function(){ var v=filtro.value; filtro.innerHTML=''; filtro.append(h('option',{value:'',text:'Todos os usuários'}),h('option',{value:'__barr',text:'Só tentativas barradas'}));
     (Adm.users||[]).forEach(function(u){ filtro.append(h('option',{value:u.id,text:u.nome||u.email})); }); filtro.value=v||''; };
   function drawAcc(){ accList.innerHTML=''; var f=filtro.value;
@@ -1501,7 +1554,7 @@ function abrirAdm(){
     if(!vis.length){ accList.append(h('div',{class:'ult',text:'Nenhum acesso registrado.'})); return; }
     vis.forEach(function(a){ var barr=a.tipo!=='entrada';
       accList.append(h('div',{class:'acc'+(barr?' barr':'')},h('span',{text:fmtData(a.em)}),h('span',{class:'em',title:a.email},h('b',{text:a.nome||'(sem nome)'}),' · '+a.email),
-        h('span',{text:PNOME[a.perfil]||'—'}),h('span',{class:'em',text:a.disp||''}),barr?h('span',{class:'tag bad',text:TIPO[a.tipo]||a.tipo}):h('span',{class:'tag',text:'entrada'}))); }); }
+        h('span',{class:'em',title:perfisResumo(String(a.perfil||'').split(',').filter(Boolean)),text:a.perfil?perfisResumo(String(a.perfil).split(',').filter(Boolean)):'—'}),h('span',{class:'em',text:a.disp||''}),barr?h('span',{class:'tag bad',text:TIPO[a.tipo]||a.tipo}):h('span',{class:'tag',text:'entrada'}))); }); }
   filtro.addEventListener('change',drawAcc); Adm.fillFiltro();
   body.append(h('section',null,h('div',{class:'acchead'},h('h3',{text:'Registro de acessos'}),filtro),accList,h('div',{class:'ult',style:'margin-top:6px',text:'Últimos 200 acessos. Reaberturas do sistema em menos de 30 minutos contam como um só acesso. Senhas erradas não ficam registradas.'})));
   Adm.un.push(db.collection('acessos').orderBy('em','desc').limit(200).onSnapshot(function(snap){
@@ -1509,23 +1562,28 @@ function abrirAdm(){
   },function(e){ accList.textContent=errMsg(e); }));
   Adm.un.push(db.collection('pedidos').onSnapshot(function(snap){
     pedList.innerHTML=''; pedSec.hidden=snap.empty;
-    snap.docs.forEach(function(d){ var p=d.data(), sel=perfilSel('gab25'), ok=h('button',{class:'btn sm primary',type:'button',text:'Liberar'}), no=h('button',{class:'btn sm ghost danger',type:'button',text:'Recusar'});
-      ok.addEventListener('click',async function(){ ok.disabled=true; try{ await db.doc('usuarios/'+d.id).set({nome:p.nome,email:p.email,gabinete:sel.value,criadoEm:now(),criadoPor:S.me.uid}); await db.doc('pedidos/'+d.id).delete(); toast('Acesso liberado para '+p.nome+'.'); }catch(x){ toast(errMsg(x),true); ok.disabled=false; } });
+    snap.docs.forEach(function(d){ var p=d.data(), pe=perfisEditor([]), ok=h('button',{class:'btn sm primary',type:'button',text:'Liberar'}), no=h('button',{class:'btn sm ghost danger',type:'button',text:'Recusar'});
+      ok.addEventListener('click',async function(){ var ps=pe.get(); if(!ps.length){ toast('Escolha ao menos um perfil para '+p.nome+'.',true); return; } ok.disabled=true; try{ await db.doc('usuarios/'+d.id).set({nome:p.nome,email:p.email,perfis:ps,gabinete:ps[0],criadoEm:now(),criadoPor:S.me.uid}); await db.doc('pedidos/'+d.id).delete(); toast('Acesso liberado para '+p.nome+'.'); }catch(x){ toast(errMsg(x),true); ok.disabled=false; } });
       no.addEventListener('click',async function(){ no.disabled=true; try{ await db.doc('pedidos/'+d.id).delete(); }catch(x){ toast(errMsg(x),true); no.disabled=false; } });
-      pedList.append(h('div',{class:'urow'},h('b',{text:p.nome}),h('span',{class:'em',text:p.email+' · '+fmtData(p.em)}),sel,h('span',{style:'display:flex;gap:6px'},ok,no))); });
+      pedList.append(h('div',{class:'urow ped'},h('b',{text:p.nome}),h('span',{class:'em',text:p.email+' · '+fmtData(p.em)}),h('span',{style:'display:flex;gap:6px;justify-self:end'},ok,no),h('div',{class:'urow-ed'},pe.el))); });
   },function(e){ pedSec.hidden=false; pedList.textContent=errMsg(e); }));
   Adm.un.push(db.collection('usuarios').onSnapshot(function(snap){
     uList.innerHTML='';
-    var us=snap.docs.map(function(d){ var u=d.data(); u.id=d.id; return u; }).sort(function(a,b){ return (a.bloqueado?1:0)-(b.bloqueado?1:0)||String(a.gabinete).localeCompare(String(b.gabinete))||String(a.nome).localeCompare(String(b.nome)); });
-    us.forEach(function(u){ var eu=u.id===S.me.uid, sel=perfilSel(u.gabinete); sel.disabled=eu||!!u.bloqueado;
-      sel.addEventListener('change',async function(){ try{ await db.doc('usuarios/'+u.id).update({gabinete:sel.value,atualizadoEm:now(),atualizadoPor:S.me.uid}); toast('Perfil de '+u.nome+' alterado.'); }catch(x){ toast(errMsg(x),true); sel.value=u.gabinete; } });
+    var us=snap.docs.map(function(d){ var u=d.data(); u.id=d.id; return u; }).sort(function(a,b){ return (a.bloqueado?1:0)-(b.bloqueado?1:0)||perfisResumo(perfisDe(a)).localeCompare(perfisResumo(perfisDe(b)))||String(a.nome).localeCompare(String(b.nome)); });
+    us.forEach(function(u){ var eu=u.id===S.me.uid, ps=perfisDe(u), ed=h('div',{class:'urow-ed',hidden:true});
+      var sel=h('span',{class:'pfcel'},h('span',{class:'pfres',text:perfisResumo(ps)}),u.bloqueado?null:h('button',{class:'link',type:'button',text:'Alterar',onclick:function(){
+        if(!ed.hidden){ ed.hidden=true; return; }
+        var pe=perfisEditor(ps), sv=h('button',{class:'btn sm primary',type:'button',text:'Salvar'}), cc=h('button',{class:'btn sm ghost',type:'button',text:'Cancelar',onclick:function(){ ed.hidden=true; }});
+        sv.addEventListener('click',async function(){ var nv=pe.get(); if(!nv.length){ toast('Escolha ao menos um perfil.',true); return; } sv.disabled=true;
+          try{ await db.doc('usuarios/'+u.id).update({perfis:nv,gabinete:nv[0],atualizadoEm:now(),atualizadoPor:S.me.uid}); toast('Perfis de '+u.nome+' alterados.'+(eu?' Entre de novo para ver as mudanças.':'')); }catch(x){ toast(errMsg(x),true); sv.disabled=false; } });
+        ed.innerHTML=''; ed.append(pe.el,h('span',{style:'display:flex;gap:6px;margin-top:6px'},sv,cc)); ed.hidden=false; }}));
       var bl=null; if(!eu){ bl=h('button',{class:'btn sm'+(u.bloqueado?'':' ghost danger'),type:'button',text:u.bloqueado?'Desbloquear':'Bloquear'}); var arm=false, t;
         bl.addEventListener('click',async function(){
           if(!u.bloqueado&&!arm){ arm=true; bl.textContent='Confirmar bloqueio'; t=setTimeout(function(){ arm=false; bl.textContent='Bloquear'; },4000); return; }
           clearTimeout(t); bl.disabled=true;
           try{ await db.doc('usuarios/'+u.id).update({bloqueado:!u.bloqueado,atualizadoEm:now(),atualizadoPor:S.me.uid}); toast((u.bloqueado?'Acesso liberado para ':'Acesso bloqueado para ')+u.nome+'.'); }catch(x){ toast(errMsg(x),true); bl.disabled=false; } }); }
       uList.append(h('div',{class:'urow c5'+(u.bloqueado?' bloq':'')},h('span',null,h('b',{text:u.nome||'(sem nome)'}),eu?h('span',{class:'tag',text:'você · administrador'}):null,u.bloqueado?h('span',{class:'tag',text:'bloqueado'}):null),
-        h('span',{class:'em',text:u.email||''}),h('span',{class:'ult',title:'Último acesso',text:u.ultimoAcesso?fmtData(u.ultimoAcesso):'sem acesso'}),sel,bl||h('span'))); });
+        h('span',{class:'em',text:u.email||''}),h('span',{class:'ult',title:'Último acesso',text:u.ultimoAcesso?fmtData(u.ultimoAcesso):'sem acesso'}),sel,bl||h('span'),ed)); });
     Adm.users=us; if(Adm.fillFiltro) Adm.fillFiltro();
   },function(e){ uList.textContent=errMsg(e); }));
 }
@@ -1538,15 +1596,19 @@ function stopListeners(){ if(unPautas){ unPautas(); unPautas=null; } S.unsub.for
 function listenPautas(){
   var first=true;
   unPautas=db.collection('pautas').onSnapshot(function(snap){
-    S.pautas=snap.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }).sort(function(a,b){ return dateKey(b)-dateKey(a)||String(b.criadoEm).localeCompare(String(a.criadoEm)); });
+    S.pautasAll=snap.docs.map(function(d){ var x=d.data(); x.id=d.id; return x; }).sort(function(a,b){ return dateKey(b)-dateKey(a)||String(b.criadoEm).localeCompare(String(a.criadoEm)); });
+    S.pautas=S.pautasAll.filter(function(x){ return turmaDaPauta(x)===S.turma; });
     Save.ui('','Conectado');
-    if(first){ first=false; var last=null; try{ last=localStorage.getItem('gp:last'); }catch(e){}
-      var cl=classificar(), andP=[], hk=hojeKey(); cl.andamento.filter(function(g){ return !(g.virtual&&g.fim===hk); }).concat(cl.andamento.filter(function(g){ return g.virtual&&g.fim===hk; })).forEach(function(g){ andP=andP.concat(g.pautas); });
-      var pick=andP.find(function(p){return p.gabinete===S.me.gab;})||andP[0]||S.pautas.find(function(p){return p.id===last;})||S.pautas.find(function(p){return p.gabinete===S.me.gab;})||S.pautas[0];
-      if(pick) openPauta(pick.id); else render(); }
+    if(first){ first=false; abrirPadrao(); }
     else if(S.cur&&!curPauta()){ toast('A pauta aberta foi excluída pelo gabinete relator.'); S.cur=null; stopPautaListeners(); if(S.pautas[0]) openPauta(S.pautas[0].id); else render(); }
     else { renderTop(); }
   },function(e){ Save.ui('error','Sem acesso'); toast(errMsg(e),true); });
+}
+function abrirPadrao(){
+  var last=null; try{ last=localStorage.getItem('gp:last'); }catch(e){}
+  var cl=classificar(), andP=[], hk=hojeKey(); cl.andamento.filter(function(g){ return !(g.virtual&&g.fim===hk); }).concat(cl.andamento.filter(function(g){ return g.virtual&&g.fim===hk; })).forEach(function(g){ andP=andP.concat(g.pautas); });
+  var pick=andP.find(function(p){return p.gabinete===S.me.gab;})||andP[0]||S.pautas.find(function(p){return p.id===last;})||S.pautas.find(function(p){return p.gabinete===S.me.gab;})||S.pautas[0];
+  if(pick) openPauta(pick.id); else render();
 }
 function stopPautaListeners(){ S.unsub.forEach(function(u){try{u();}catch(e){}}); S.unsub=[]; }
 function openPauta(pid){
@@ -1611,13 +1673,17 @@ async function importFile(file){
     if(isPdf){ toast('Lendo o PDF…'); var lib=await loadPdfJs(); pdfBuf=buf; buf=await C.pdfToDocx(buf,lib); }
     else if(await C.isGabDocx(buf)){ gabDoc=true; pdfBuf=buf; buf=await C.gabDocxToDocx(buf); }
     var r=await C.extract(buf);
-    var gabId=gabFromText(r.meta.orgao), gab=gabId||S.me.gab;
+    var gabId=gabFromText(r.meta.orgao), gab=gabId||S.me.gab, turma=gabId?turmaDoPerfil(gabId):S.turma, tObj=turmaById(turma);
+    var meuNaTurma=S.me.perfis.find(function(p){ return turmaDoPerfil(p)===turma&&!ehSecId(p); });
+    if(!meuNaTurma){ toast('Esta pauta é da '+(tObj?tObj.nome:'turma não identificada')+', e você não tem perfil de gabinete nessa turma.',true); return; }
+    if(turma!==S.turma) await trocarTurma(turma);
+    if(!gabId) gab=S.me.gab;
     var dup=S.pautas.find(function(x){ return x.gabinete===gab&&x.meta.dataSessao===r.meta.dataSessao&&x.meta.tipoSessao===r.meta.tipoSessao; });
     if(dup){ toast('Esta pauta já está no sistema (enviada por '+(dup.criadoPorNome||'outro usuário')+'). Abrindo a existente.'); openPauta(dup.id); return; }
     var ref=db.collection('pautas').doc();
     var b64=b64FromBuf(buf), CH=700000, n=Math.ceil(b64.length/CH);
     var pdfB64=pdfBuf?b64FromBuf(pdfBuf):'', np=pdfB64?Math.ceil(pdfB64.length/CH):0;
-    await ref.set({nome:file.name,arquivo:gabDoc?file.name:file.name.replace(/\.pdf$/i,'.docx'),fonte:isPdf?'pdf':(gabDoc?'gabdocx':'docx'),arquivoPdf:(isPdf||gabDoc)?file.name:'',partesPdf:np,meta:r.meta,metaOriginal:clone(r.meta),gabinete:gab,gabAuto:!gabId,nProcessos:r.processos.length,partesArquivo:n,
+    await ref.set({nome:file.name,arquivo:gabDoc?file.name:file.name.replace(/\.pdf$/i,'.docx'),fonte:isPdf?'pdf':(gabDoc?'gabdocx':'docx'),arquivoPdf:(isPdf||gabDoc)?file.name:'',partesPdf:np,meta:r.meta,metaOriginal:clone(r.meta),gabinete:gab,turma:turma,gabAuto:!gabId,nProcessos:r.processos.length,partesArquivo:n,
       criadoPor:S.me.uid,criadoPorNome:S.me.nome,criadoEm:now(),atualizadoEm:now()});
     var writes=[];
     for(var i=0;i<n;i++) writes.push([ref.collection('arquivo').doc(String(i)),{i:i,n:n,b64:b64.slice(i*CH,(i+1)*CH)}]);
@@ -1671,7 +1737,10 @@ async function originalBytes(pid){
 /* ═════════ HISTÓRICO DE ALTERAÇÕES ═════════ */
 var CAMPOS=[['numero','Número do processo'],['ordem','Chamada'],['classe','Classe processual'],['codClasse','Código da classe'],['situacao','Situação na pauta'],['link','Link do processo'],['partes','Partes'],['advogados','Advogados'],['ementa','Ementa'],['outros','Outras informações'],['resultado','Resultado do julgamento'],['marcas','Marcações'],['processo','Processo'],['retirada','Retirada de pauta']];
 function campoLabel(c){ var x=CAMPOS.find(function(k){return k[0]===c;}); return x?x[1]:c; }
-var MARCAS=[['sustentacao','Pedido de sustentação oral','Sustentação oral'],['oposicao','Oposição ao julgamento virtual','Oposição ao virtual'],['recvirtual','Recebido da Sessão Virtual','Recebido da Sessão Virtual'],['embargos','Embargos de Declaração','Embargos de Declaração'],['imp_gab25','Impedimento – Des. Ivan Lira','Impedido: IL'],['imp_gab26','Impedimento – Des. Magnus Delgado','Impedido: MD'],['imp_gab27','Impedimento – Desa. Isabelle Marne','Impedido: IM']];
+var MARCAS_BASE=[['sustentacao','Pedido de sustentação oral','Sustentação oral'],['oposicao','Oposição ao julgamento virtual','Oposição ao virtual'],['recvirtual','Recebido da Sessão Virtual','Recebido da Sessão Virtual'],['embargos','Embargos de Declaração','Embargos de Declaração']];
+var MARCAS=[];
+function montaMarcas(){ MARCAS=MARCAS_BASE.concat(GABS.map(function(g){ return ['imp_'+g.id,'Impedimento – '+g.curto,'Impedido: '+g.sigla]; })); }
+montaMarcas();
 function marcasDe(p){ var m=p&&p.marcas||{}; return MARCAS.filter(function(x){ return !!m[x[0]]; }); }
 function marcasTxt(p){ return marcasDe(p).map(function(x){ return x[2]; }).join(' · '); }
 function temImpedimento(p){ return marcasDe(p).some(function(x){ return x[0].indexOf('imp_')===0; }); }
