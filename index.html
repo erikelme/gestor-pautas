@@ -417,7 +417,7 @@ body.perfil-sec #up{display:none}
       <div class="sf" style="flex:2 1 320px"><label for="m_orgao">Órgão julgador</label><input id="m_orgao" data-meta="orgao"></div>
       <div class="sf" style="flex:0 1 190px"><label for="m_gab">Gabinete relator</label><select id="m_gab"></select></div>
       <div class="sf" style="flex:1 1 150px"><label for="m_tipo">Sessão</label><input id="m_tipo" data-meta="tipoSessao"></div>
-      <div class="sf" style="flex:0 0 auto"><label for="m_data">Período</label><div class="per"><input id="m_data" data-meta="dataSessao" class="mono" inputmode="numeric" placeholder="dd/mm/aaaa" aria-describedby="m_fim" title="Data do cabeçalho da pauta. Sessão virtual: período de 7 dias (turmas especializadas: esta data é o fim; demais: é o início)"><span id="m_fim" class="mono"></span></div></div>
+      <div class="sf" style="flex:0 0 auto"><label for="m_data">Período</label><div class="per"><input id="m_data" data-meta="dataSessao" class="mono" inputmode="numeric" placeholder="dd/mm/aaaa" aria-describedby="m_fim" title="Início da sessão; o fim é calculado (início + 7 dias)"><span id="m_fim" class="mono"></span></div></div>
       <div class="counts" id="counts"></div>
     </div>
   </div>
@@ -1350,7 +1350,7 @@ function addDias(d,n){ var m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(d||''); if(!m) ret
 function paraTras(meta){ return !!(meta&&meta.contaParaTras&&!meta.dataFim&&/virtual/i.test(meta.tipoSessao||'')); }
 function iniSessao(meta){ if(!meta||!meta.dataSessao) return ''; return paraTras(meta)?addDias(meta.dataSessao,-7):meta.dataSessao; }
 function fimSessao(meta){ if(!meta||!meta.dataSessao) return ''; if(meta.dataFim) return meta.dataFim; if(paraTras(meta)) return meta.dataSessao; return /virtual/i.test(meta.tipoSessao||'')?addDias(meta.dataSessao,7):''; }
-function fimTexto(meta){ if(paraTras(meta)) return '(fim; início '+iniSessao(meta)+')'; var f=fimSessao(meta); return f&&f!==meta.dataSessao?'a '+f:''; }
+function fimTexto(meta){ var f=fimSessao(meta); return f&&f!==iniSessao(meta)?'a '+f:''; }
 function periodo(meta,curto){
   var i=iniSessao(meta), f=fimSessao(meta); if(!i) return ''; if(!f||f===i) return i;
   if(curto&&i.slice(6)===f.slice(6)) return i.slice(0,5)+' a '+f;
@@ -2038,7 +2038,7 @@ function renderTop(){
     var podeGab=pa.gabAuto===true&&pa.criadoPor===S.me.uid;
     var mg=$('#m_gab'); mg.innerHTML=''; mg.append(h('option',{value:'',text:'Não identificado'})); GABS.forEach(function(g){ mg.append(h('option',{value:g.id,text:g.nome.replace(' (Convocada)','')})); });
     mg.value=pa.gabinete||''; mg.disabled=!podeGab; mg.title=podeGab?'Gabinete não identificado no cabeçalho: confirme o gabinete relator. Depois de escolhido, o campo trava.':'Definido pelo cabeçalho da pauta';
-    document.querySelectorAll('[data-meta]').forEach(function(i){ if(document.activeElement!==i) i.value=pa.meta[i.dataset.meta]||''; i.readOnly=!isRelator(pa); });
+    document.querySelectorAll('[data-meta]').forEach(function(i){ if(document.activeElement!==i) i.value=(i.dataset.meta==='dataSessao'&&paraTras(pa.meta))?iniSessao(pa.meta):(pa.meta[i.dataset.meta]||''); i.readOnly=!isRelator(pa); });
     $('#m_fim').textContent=fimTexto(pa.meta);
     renderCounts();
   }
@@ -2062,7 +2062,9 @@ function renderCounts(){
   }
 }
 document.querySelectorAll('[data-meta]').forEach(function(inp){
-  inp.addEventListener('input',function(){ var pa=curPauta(); if(!pa||!isRelator(pa)) return; pa.meta[inp.dataset.meta]=inp.value;
+  inp.addEventListener('input',function(){ var pa=curPauta(); if(!pa||!isRelator(pa)) return;
+    if(inp.dataset.meta==='dataSessao'&&paraTras(pa.meta)){ var fimN=addDias(inp.value,7); if(!/^\d{2}\/\d{2}\/\d{4}$/.test(inp.value.trim())||!fimN) return; pa.meta.dataSessao=fimN; }   // campo mostra o início; guarda-se o fim
+    else pa.meta[inp.dataset.meta]=inp.value;
     if(inp.dataset.meta==='dataSessao'||inp.dataset.meta==='tipoSessao'){ if(pa.meta.dataFim){ var nf=/virtual/i.test(pa.meta.tipoSessao||'')?addDias(pa.meta.dataSessao,7):''; if(nf) pa.meta.dataFim=nf; } $('#m_fim').textContent=fimTexto(pa.meta); }
     savePauta(pa); });
   inp.addEventListener('change',function(){ if(inp.dataset.meta==='dataSessao'||inp.dataset.meta==='tipoSessao'){ renderTop(); if(S.sel) renderForm(); } });
